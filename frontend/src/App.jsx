@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Calculadora from "./Pages/Calculadora";
 import { resultadoComparativo } from "./utils/resultadoComparativo";
-import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import Navbar from "./components/Navbar";
 import Faq from "./Pages/Faq";
 import Sobre from "./Pages/Sobre";
@@ -19,7 +19,33 @@ import Historico from "./Pages/Historico";
 
 const formularioInicial = { profissao: "psicologo", renda: "", custos: "", folha: "" };
 
-function App() {
+const titulos = {
+  "/": "Calculadora",
+  "/inicio": "Início",
+  "/login": "Entrar",
+  "/cadastro": "Criar conta",
+  "/recuperarsenha": "Recuperar senha",
+  "/redefinir-senha": "Definir nova senha",
+  "/faq": "Perguntas frequentes",
+  "/sobre": "Sobre o NAF",
+  "/home": "Painel",
+  "/calculo-pf": "Cálculo PF",
+  "/calculo-pj": "Cálculo PJ",
+  "/comparativo": "Comparativo",
+  "/historico": "Histórico",
+};
+
+function Aplicacao() {
+  const { pathname } = useLocation();
+  const conteudo = useRef(null);
+  const rotaAnterior = useRef(pathname);
+
+  useEffect(() => {
+    document.title = `${titulos[pathname.toLowerCase()] || "Página não encontrada"} | Calculadora Tributária NAF`;
+    if (rotaAnterior.current !== pathname) conteudo.current?.focus();
+    rotaAnterior.current = pathname;
+  }, [pathname]);
+
   const [formulario, setFormulario] = useState(formularioInicial);
   const [simulacao, setSimulacao] = useState(null);
 
@@ -34,10 +60,10 @@ function App() {
   }
 
   return (
-    <BrowserRouter>
+    <>
       <a className="skip-link" href="#conteudo-principal">Pular para o conteúdo</a>
       <Navbar onLogout={limparSessao} />
-      <div id="conteudo-principal" tabIndex={-1}>
+      <div id="conteudo-principal" ref={conteudo} tabIndex={-1}>
         <Routes>
           <Route path="/" element={<Calculadora formulario={formulario} setFormulario={setFormulario} abrirSimulacao={abrirSimulacao} />} />
           <Route path="/inicio" element={<Landing />} />
@@ -55,8 +81,14 @@ function App() {
           <Route path="*" element={<NaoEncontrada />} />
         </Routes>
       </div>
-    </BrowserRouter>
+    </>
   );
 }
 
-export default App;
+export default function App() {
+  return (
+    <BrowserRouter>
+      <Aplicacao />
+    </BrowserRouter>
+  );
+}

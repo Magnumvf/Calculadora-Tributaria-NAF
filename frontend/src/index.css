@@ -5,7 +5,6 @@
  *
  * Cores de marca e tokens semânticos são centralizados aqui. No tema escuro,
  * os fundos de botões são ajustados para manter o contraste do texto.
- * As combinações visíveis nas telas foram conferidas com Lighthouse.
  */
 @theme {
   --color-naf-red: var(--naf-red);
@@ -59,9 +58,11 @@ body {
   margin: 0;
   background-color: var(--naf-light);
   color: var(--naf-ink);
+  overflow-wrap: anywhere;
 }
 
 .skip-link {
+  max-width: calc(100% - 1.5rem);
   position: absolute;
   z-index: 50;
   top: 0.75rem;
@@ -134,80 +135,38 @@ body {
   background-color: #3D292B;
 }
 
-:root[data-theme="escuro"] .text-red-700 {
-  color: #FF9B8B;
-}
-
 :root[data-theme="escuro"] .border-gray-100,
 :root[data-theme="escuro"] .border-gray-200,
 :root[data-theme="escuro"] .border-gray-300 {
   border-color: #506070;
 }
 
-.tema-papel,
-.tema-papel .bg-white,
-.tema-papel .bg-gray-50,
-.tema-papel .bg-gray-100 {
-  background-color: #FFFFFF !important;
-  color: #132436 !important;
+/* As cores de papel se aplicam no clone usado pelo html2pdf. */
+.html2pdf__container .relatorio-comparativo {
   color-scheme: light;
-}
-
-.tema-papel .bg-gray-50 {
-  background-color: #F9FAFB !important;
-}
-
-.tema-papel .bg-gray-100 {
-  background-color: #F3F4F6 !important;
-}
-
-.tema-papel .text-gray-900,
-.tema-papel .text-gray-800,
-.tema-papel .text-gray-700,
-.tema-papel .text-gray-600 {
-  color: #374151 !important;
-}
-
-.tema-papel .text-gray-500 {
-  color: #6B7280 !important;
-}
-
-.tema-papel .text-naf-blue {
-  color: #132436 !important;
-}
-
-/* Tema escuro: ativado pela classe .dark no <html> (ver hooks/useTema.js). */
-@custom-variant dark (&:where(.dark, .dark *));
-
-.dark {
-  color-scheme: dark;
-  --color-naf-light: #0B1420;
-  --color-naf-surface: #15212F;
-  --color-naf-surface-2: #1E2D3E;
-  --color-naf-ink: #E8EEF4;
-  --color-naf-body: #CBD5E1;
-  --color-naf-gray: #A3B0BC;
-  --color-naf-line: #3A4F66;
-  --color-naf-alert: #FF8A75;
-  --color-naf-ok: #6EE7A0;
-}
-
-/*
- * Áreas que representam um "documento em papel" (resultado que vira PDF,
- * selos coloridos) continuam claras em qualquer tema, para manter o
- * contraste dos fundos coloridos fixos e o visual do PDF.
- */
-.tema-papel {
-  color-scheme: light;
-  --color-naf-surface: #FFFFFF;
-  --color-naf-surface-2: #F3F4F6;
   --color-naf-ink: #132436;
   --color-naf-body: #374151;
-  --color-naf-gray: #5B6670;
-  --color-naf-line: #D1D5DB;
   --color-naf-alert: #B42318;
-  --color-naf-ok: #166534;
+  --color-naf-surface: #FFFFFF;
+  --color-naf-surface-2: #F3F4F6;
+  --color-naf-line: #AEB8C2;
   color: var(--color-naf-body);
+}
+
+.html2pdf__container .relatorio-comparativo .bg-blue-50 {
+  background-color: #EFF6FF;
+}
+
+.html2pdf__container .relatorio-comparativo .text-blue-700 {
+  color: #1D4ED8;
+}
+
+.html2pdf__container .relatorio-comparativo .bg-red-50 {
+  background-color: #FEF2F2;
+}
+
+.html2pdf__container .relatorio-comparativo .text-red-700 {
+  color: #B91C1C;
 }
 
 /* No tema escuro, botões azul-marinho ganham contorno para não sumirem no fundo. */
@@ -220,24 +179,22 @@ body {
   background-color: rgb(255 255 255 / 0.08);
 }
 
-html {
-  background-color: var(--color-naf-light);
-}
-
-body {
-  background-color: var(--color-naf-light);
-  color: var(--color-naf-ink);
-  /* Garante que nenhum conteúdo gere rolagem horizontal a partir de 320 px. */
-  overflow-x: hidden;
-  overflow-wrap: anywhere;
-}
-
 /* Campos de formulário seguem as cores do tema. */
 input,
 select,
 textarea {
+  min-width: 0;
+  max-width: 100%;
   background-color: var(--color-naf-surface);
   color: var(--color-naf-ink);
+}
+
+#conteudo-principal {
+  min-width: 0;
+}
+
+:where(button, a, input, select, textarea, summary, iframe):focus-visible {
+  scroll-margin: 0.75rem;
 }
 
 ::placeholder {
@@ -255,12 +212,8 @@ iframe {
 
 /* Foco visível para quem navega pelo teclado. */
 :focus-visible {
-  outline: 3px solid #CD371F;
+  outline: 3px solid var(--naf-alert);
   outline-offset: 3px;
-}
-
-.dark :focus-visible {
-  outline-color: #FF8A75;
 }
 
 nav :focus-visible,
@@ -273,23 +226,6 @@ footer :focus-visible,
 /* Elementos animados com opacidade 0 ficam visíveis ao receber foco. */
 .opacity-0:focus-within {
   opacity: 1;
-}
-
-/* Link "Pular para o conteúdo": escondido até receber foco pelo teclado. */
-.pular-conteudo {
-  position: absolute;
-  left: 1rem;
-  top: -100px;
-  z-index: 100;
-  padding: 0.75rem 1rem;
-  border-radius: 0.75rem;
-  background: #FFFFFF;
-  color: #132436;
-  font-weight: 700;
-}
-
-.pular-conteudo:focus {
-  top: 1rem;
 }
 
 @media (prefers-reduced-motion: reduce) {

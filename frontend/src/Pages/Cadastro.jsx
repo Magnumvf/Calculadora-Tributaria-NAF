@@ -83,7 +83,6 @@ export default function Cadastro() {
         >
           Criar Conta
         </h2>
-        {erroServidor && <p role="alert" aria-live="assertive" className="mb-4 text-sm text-red-700">{erroServidor}</p>}
 
         <p role="alert" className="min-h-5 mb-2 text-sm text-center font-semibold text-naf-alert">{erroServidor}</p>
 
@@ -105,7 +104,7 @@ export default function Cadastro() {
               aria-describedby="cadastro-name-error"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full px-4 py-2 border border-naf-gray rounded-xl focus:ring-2 focus:ring-naf-red focus:border-transparent outline-none transition delay-[80ms] duration-[400ms] ease-in-out hover:shadow-sm"
+              className="w-full px-4 py-2 border border-naf-gray rounded-xl focus:ring-2 focus:ring-naf-red focus:border-transparent transition delay-[80ms] duration-[400ms] ease-in-out hover:shadow-sm"
             />
             <p id="cadastro-name-error" aria-live="polite" className="mt-1 min-h-4 text-xs text-naf-alert font-medium">{errors.name}</p>
           </div>
@@ -127,7 +126,7 @@ export default function Cadastro() {
               aria-describedby="cadastro-email-error"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full px-4 py-2 border border-naf-gray rounded-xl focus:ring-2 focus:ring-naf-red focus:border-transparent outline-none transition delay-[80ms] duration-[400ms] ease-in-out hover:shadow-sm"
+              className="w-full px-4 py-2 border border-naf-gray rounded-xl focus:ring-2 focus:ring-naf-red focus:border-transparent transition delay-[80ms] duration-[400ms] ease-in-out hover:shadow-sm"
             />
             <p id="cadastro-email-error" aria-live="polite" className="mt-1 min-h-4 text-xs text-naf-alert font-medium">{errors.email}</p>
           </div>
@@ -149,7 +148,7 @@ export default function Cadastro() {
               aria-describedby="cadastro-password-error"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-4 py-2 border border-naf-gray rounded-xl focus:ring-2 focus:ring-naf-red focus:border-transparent outline-none transition delay-[80ms] duration-[400ms] ease-in-out hover:shadow-sm"
+              className="w-full px-4 py-2 border border-naf-gray rounded-xl focus:ring-2 focus:ring-naf-red focus:border-transparent transition delay-[80ms] duration-[400ms] ease-in-out hover:shadow-sm"
             />
             <p id="cadastro-password-error" aria-live="polite" className="mt-1 min-h-4 text-xs text-naf-alert font-medium">{errors.password}</p>
           </div>
@@ -171,7 +170,7 @@ export default function Cadastro() {
               aria-describedby="cadastro-confirm-password-error"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              className="w-full px-4 py-2 border border-naf-gray rounded-xl focus:ring-2 focus:ring-naf-red focus:border-transparent outline-none transition delay-[80ms] duration-[400ms] ease-in-out hover:shadow-sm"
+              className="w-full px-4 py-2 border border-naf-gray rounded-xl focus:ring-2 focus:ring-naf-red focus:border-transparent transition delay-[80ms] duration-[400ms] ease-in-out hover:shadow-sm"
             />
             <p id="cadastro-confirm-password-error" aria-live="polite" className="mt-1 min-h-4 text-xs text-naf-alert font-medium">
               {errors.confirmPassword}

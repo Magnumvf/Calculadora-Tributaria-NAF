@@ -4,11 +4,37 @@ import { useNavigate } from "react-router-dom";
 import api from "../services/api";
 import { gerarCsvHistorico, nomeArquivoHistorico } from "../utils/historicoCsv";
 
+const moeda = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+const percentual = new Intl.NumberFormat("pt-BR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 2 });
+const dataHora = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
+const nomesProfissao = {
+  psicologo: "Psicologia",
+  arquiteto: "Arquitetura",
+  advogado: "Advocacia",
+  medico: "Medicina",
+  dentista: "Odontologia",
+};
+
+function detalhesDaSimulacao(item) {
+  return [
+    ["Faturamento", moeda.format(item.faturamento)],
+    ["Livro Caixa (PF)", item.custos == null ? "Não informado" : moeda.format(item.custos)],
+    ["Imposto PF", moeda.format(item.impostoPF)],
+    ["Imposto PJ", moeda.format(item.impostoPJ)],
+    ["Folha", item.folha == null ? "Não informada" : moeda.format(item.folha)],
+    ["Fator R", item.fatorR == null ? "Não registrado" : percentual.format(item.fatorR)],
+    ["Anexo PJ", item.anexo || "Não registrado"],
+    ["Melhor opção", item.melhorOpcao.includes("PJ") ? "PJ" : "PF"],
+    ["Economia", moeda.format(item.economiaMensal)],
+  ];
+}
+
 export default function Historico({ abrirSimulacao }) {
   const [calculos, setCalculos] = useState([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState("");
   const [mensagemExportacao, setMensagemExportacao] = useState("");
+  const [erroExportacao, setErroExportacao] = useState("");
   const [isVisible, setIsVisible] = useState(false);
   
   const token = localStorage.getItem("token");
@@ -26,26 +52,28 @@ export default function Historico({ abrirSimulacao }) {
   }, []);
 
   useEffect(() => {
+    if (!token) return;
+    const controller = new AbortController();
     const buscarHistorico = async () => {
       try {
-        const response = await api.get("/calculos/historico");
+        const response = await api.get("/calculos/historico", { signal: controller.signal });
         setCalculos(response.data);
       } catch (err) {
+        if (controller.signal.aborted) return;
         console.error("Erro ao buscar histórico:", err);
         setErro("Não foi possível carregar o seu histórico de simulações.");
       } finally {
-        setCarregando(false);
+        if (!controller.signal.aborted) setCarregando(false);
       }
     };
 
-    if (token) buscarHistorico();
+    buscarHistorico();
+    return () => controller.abort();
   }, [token]);
 
   const exportarHistorico = () => {
-    if (calculos.length === 0) {
-      setMensagemExportacao("Não há simulações para exportar.");
-      return;
-    }
+    setMensagemExportacao("");
+    setErroExportacao("");
 
     try {
       const arquivo = new Blob([gerarCsvHistorico(calculos)], { type: "text/csv;charset=utf-8;" });
@@ -61,7 +89,7 @@ export default function Historico({ abrirSimulacao }) {
       setMensagemExportacao(`${calculos.length} simulação(ões) exportada(s).`);
     } catch (exportError) {
       console.error("Erro ao exportar histórico:", exportError);
-      setMensagemExportacao("Não foi possível gerar o arquivo CSV.");
+      setErroExportacao("Não foi possível gerar o arquivo CSV.");
     }
   };
 
@@ -80,15 +108,13 @@ export default function Historico({ abrirSimulacao }) {
         {/* Listagem / Tabela */}
         <div className={`w-full max-w-5xl rounded-3xl border border-gray-200 bg-white p-4 shadow-xl transition-all duration-[700ms] ease-out delay-[400ms] sm:p-6 md:p-8 ${isVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-6"}`}>
           
-          {carregando ? (
-            <div role="status" aria-live="polite" className="text-center py-10 text-naf-gray font-medium animate-pulse">
-              Carregando histórico do banco de dados...
-            </div>
-          ) : erro ? (
-            <div role="alert" aria-live="assertive" className="text-center py-10 text-naf-alert font-semibold">
-              {erro}
-            </div>
-          ) : calculos.length === 0 ? (
+          <p role="status" className="empty:sr-only py-4 text-center font-medium text-naf-body">
+            {carregando ? "Carregando histórico de simulações." : !erro && `${calculos.length} simulação(ões) no histórico.`}
+          </p>
+          <p aria-live="assertive" aria-atomic="true" className="empty:sr-only py-4 text-center font-semibold text-naf-alert">
+            {erro}
+          </p>
+          {!carregando && !erro && (calculos.length === 0 ? (
             <div className="text-center py-12">
               <svg className="w-16 h-16 text-naf-gray/40 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
@@ -110,101 +136,40 @@ export default function Historico({ abrirSimulacao }) {
                   Exportar histórico ({calculos.length})
                 </button>
               </div>
-              <p className={`mb-3 min-h-5 text-sm ${mensagemExportacao.startsWith("Não foi") ? "text-naf-red" : "text-green-700"}`} role="status" aria-live="polite">{mensagemExportacao}</p>
-              <div className="hidden overflow-x-auto rounded-2xl border border-gray-100 shadow-inner lg:block">
-                <table aria-label="Histórico de simulações" className="min-w-full text-sm text-gray-700">
-                <caption className="sr-only">Simulações salvas, com valores e opção para abrir cada comparativo.</caption>
-                <thead className="bg-[#132436] text-white text-xs uppercase tracking-wider">
-                  <tr>
-                    <th scope="col" className="py-4 px-4 text-left">Data</th>
-                    <th scope="col" className="py-4 px-4 text-left">Profissão</th>
-                    <th scope="col" className="py-4 px-4 text-left">Faturamento (Bruto)</th>
-                    <th scope="col" className="py-4 px-4 text-left">Livro Caixa (PF)</th>
-                    <th scope="col" className="py-4 px-4 text-left">Imposto PF</th>
-                    <th scope="col" className="py-4 px-4 text-left">Imposto PJ</th>
-                    <th scope="col" className="py-4 px-4 text-left">Folha</th>
-                    <th scope="col" className="py-4 px-4 text-left">Fator R</th>
-                    <th scope="col" className="py-4 px-4 text-left">Anexo PJ</th>
-                    <th scope="col" className="py-4 px-4 text-center">Melhor Opção</th>
-                    <th scope="col" className="py-4 px-4 text-right">Economia</th>
-                    <th scope="col" className="py-4 px-4 text-left">Comparativo</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100">
-                  {calculos.map((item) => (
-                    <tr key={item.id} className="hover:bg-naf-surface-2/80 transition-colors">
-                      <td className="break-words py-3 px-2 font-medium text-naf-gray">
-                        {new Date(item.createdAt).toLocaleDateString("pt-BR")}
-                      </td>
-                      <td className="break-words py-3 px-2 capitalize font-semibold text-naf-ink">
-                        {item.tipoProfissao}
-                      </td>
-                      <td className="break-words py-3 px-2 font-medium">
-                        R$ {item.faturamento.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
-                      </td>
-                      <td className="break-words py-3 px-2 text-naf-gray">
-                        {item.custos ? `R$ ${item.custos.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}` : "—"}
-                      </td>
-                      <td className="break-words py-3 px-2 text-naf-alert font-medium">
-                        R$ {item.impostoPF.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
-                      </td>
-                      <td className="break-words py-3 px-2 text-naf-alert font-medium">
-                        R$ {item.impostoPJ.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
-                      </td>
-                      <td className="py-4 px-4 text-gray-500">
-                        {item.folha == null ? "—" : `R$ ${item.folha.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`}
-                      </td>
-                      <td className="py-4 px-4 text-gray-500">
-                        {item.fatorR == null ? "—" : new Intl.NumberFormat("pt-BR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 2 }).format(item.fatorR)}
-                      </td>
-                      <td className="py-4 px-4 text-gray-500">{item.anexo || "—"}</td>
-                      <td className="py-4 px-4 text-center">
-                        <span className={`inline-block px-3 py-1 rounded-full text-xs font-bold uppercase ${
-                          item.melhorOpcao.includes("PJ") 
-                            ? "bg-red-50 text-[#CD371F] border border-red-200"
-                            : "bg-blue-50 text-blue-700 border border-blue-200"
-                        }`}>
-                          {item.melhorOpcao.includes("PJ") ? "PJ" : "PF"}
-                        </span>
-                      </td>
-                      <td className="break-words py-3 px-2 text-right font-bold text-naf-ok">
-                        R$ {item.economiaMensal.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}
-                      </td>
-                      <td className="py-4 px-4">
-                        <button type="button" className="underline font-medium text-naf-blue" onClick={() => {
+              <p role="status" className="empty:sr-only mb-3 text-sm text-naf-ok">{mensagemExportacao}</p>
+              <p aria-live="assertive" aria-atomic="true" className="empty:sr-only mb-3 text-sm text-naf-alert">{erroExportacao}</p>
+              <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3" aria-label="Simulações salvas">
+                {calculos.map((item) => {
+                  const data = new Date(item.createdAt);
+                  const dataFormatada = Number.isNaN(data.getTime()) ? "data indisponível" : dataHora.format(data);
+                  const titulo = `${nomesProfissao[item.tipoProfissao] || item.tipoProfissao}, ${dataFormatada}`;
+                  return (
+                    <li key={item.id} className="min-w-0 rounded-xl border border-naf-line bg-naf-surface p-4 text-sm text-naf-body">
+                      <h2 className="mb-3 font-bold text-naf-ink">{titulo}</h2>
+                      <dl className="space-y-2">
+                        {detalhesDaSimulacao(item).map(([rotulo, valor]) => (
+                          <div key={rotulo} className="flex flex-wrap justify-between gap-x-3">
+                            <dt>{rotulo}</dt>
+                            <dd className="font-medium text-naf-ink">{valor}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                      <button
+                        type="button"
+                        className="mt-4 rounded font-semibold text-naf-blue underline"
+                        onClick={() => {
                           abrirSimulacao(item);
                           navigate("/comparativo");
-                        }}>Abrir</button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <div className="space-y-4 lg:hidden">
-              {calculos.map((item) => (
-                <article key={item.id} className="rounded-xl border border-gray-200 bg-white p-4 text-sm text-gray-700">
-                  <h2 className="mb-3 font-bold capitalize text-naf-blue">{item.tipoProfissao} — {new Date(item.createdAt).toLocaleDateString("pt-BR")}</h2>
-                  <dl className="space-y-2">
-                    <div className="flex flex-wrap justify-between gap-x-3"><dt>Faturamento</dt><dd className="text-right font-medium">R$ {item.faturamento.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</dd></div>
-                    <div className="flex flex-wrap justify-between gap-x-3"><dt>Livro Caixa (PF)</dt><dd className="text-right">{item.custos ? `R$ ${item.custos.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}` : "—"}</dd></div>
-                    <div className="flex flex-wrap justify-between gap-x-3"><dt>Imposto PF</dt><dd className="text-right">R$ {item.impostoPF.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</dd></div>
-                    <div className="flex flex-wrap justify-between gap-x-3"><dt>Imposto PJ</dt><dd className="text-right">R$ {item.impostoPJ.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</dd></div>
-                    <div className="flex flex-wrap justify-between gap-x-3"><dt>Folha</dt><dd className="text-right">{item.folha == null ? "—" : `R$ ${item.folha.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}`}</dd></div>
-                    <div className="flex flex-wrap justify-between gap-x-3"><dt>Fator R</dt><dd className="text-right">{item.fatorR == null ? "—" : new Intl.NumberFormat("pt-BR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 2 }).format(item.fatorR)}</dd></div>
-                    <div className="flex flex-wrap justify-between gap-x-3"><dt>Anexo PJ</dt><dd className="text-right">{item.anexo || "—"}</dd></div>
-                    <div className="flex flex-wrap justify-between gap-x-3"><dt>Melhor opção</dt><dd className="font-bold">{item.melhorOpcao.includes("PJ") ? "PJ" : "PF"}</dd></div>
-                    <div className="flex flex-wrap justify-between gap-x-3"><dt>Economia</dt><dd className="text-right font-bold text-naf-ok">R$ {item.economiaMensal.toLocaleString("pt-BR", { minimumFractionDigits: 2 })}</dd></div>
-                  </dl>
-                  <button type="button" className="mt-4 rounded-lg font-medium text-naf-blue underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-naf-red" onClick={() => {
-                    abrirSimulacao(item);
-                    navigate("/comparativo");
-                  }}>Abrir comparativo</button>
-                </article>
-              ))}
-            </div>
+                        }}
+                      >
+                        Abrir comparativo<span className="sr-only"> de {titulo}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
             </>
-          )}
+          ))}
         </div>
       </main>
 
