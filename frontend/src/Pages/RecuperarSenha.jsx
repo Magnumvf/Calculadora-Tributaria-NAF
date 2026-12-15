@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import api from "../services/api";
+import useValidacaoNativa from "../hooks/useValidacaoNativa";
 
 export default function RecuperarSenha() {
+  const { validacao, anunciarInvalido, limparCampo, atributosDoCampo } = useValidacaoNativa();
   const [email, setEmail] = useState("");
   const [erro, setErro] = useState("");
   const [mensagem, setMensagem] = useState("");
@@ -28,7 +30,7 @@ export default function RecuperarSenha() {
       <div className="mx-auto w-full max-w-md rounded-2xl border border-naf-gray/30 bg-white p-6 shadow-lg sm:p-8">
         <h1 className="mb-4 text-2xl font-bold">Recuperar senha</h1>
         <p className="mb-6">Informe seu e-mail cadastrado para receber um link de redefinição válido por 30 minutos.</p>
-        <form onSubmit={solicitar} className="space-y-4">
+        <form onSubmit={solicitar} onInvalid={anunciarInvalido} className="space-y-4">
           <div>
             <label htmlFor="recuperar-email" className="block mb-2 font-medium">E-mail cadastrado</label>
             <input
@@ -39,20 +41,23 @@ export default function RecuperarSenha() {
               required
               value={email}
               onChange={(event) => {
+                limparCampo(event);
                 setEmail(event.target.value);
                 setErro("");
               }}
-              aria-invalid={Boolean(erro)}
-              aria-describedby={erro ? "recuperar-email-erro" : undefined}
+              {...atributosDoCampo("recuperar-email", "recuperar-email-erro")}
               className="w-full rounded-xl border border-naf-gray px-4 py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-naf-red"
             />
-            {erro && <p id="recuperar-email-erro" role="alert" className="mt-2 text-sm text-red-700">{erro}</p>}
+            <p id="recuperar-email-erro" aria-live="assertive" aria-atomic="true" className="empty:sr-only mt-2 text-sm text-naf-alert">{validacao?.mensagem}</p>
           </div>
           <button type="submit" disabled={enviando} className="w-full rounded-xl bg-naf-blue p-3 font-bold text-white disabled:opacity-60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-naf-red">
             {enviando ? "Solicitando..." : "Enviar instruções"}
           </button>
         </form>
-        {mensagem && <div role="status" aria-live="polite" className="mt-4 text-sm text-green-800"><p>{mensagem}</p><p className="mt-2">Caso precise tentar novamente, aguarde pelo menos um minuto.</p></div>}
+        <p aria-live="assertive" aria-atomic="true" className="empty:sr-only mt-4 text-sm text-naf-alert">{erro}</p>
+        <p role="status" className="empty:sr-only mt-4 text-sm text-naf-ok">
+          {mensagem && `${mensagem} Caso precise tentar novamente, aguarde pelo menos 1 minuto.`}
+        </p>
         <Link to="/login" className="mt-6 inline-block font-medium underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-naf-red">Voltar ao login</Link>
       </div>
     </main>

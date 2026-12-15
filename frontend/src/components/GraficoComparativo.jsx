@@ -10,9 +10,9 @@ export default function GraficoComparativo({ impostoPF, impostoPJ, className = "
 
   if (!validos || !haDados) {
     return (
-      <section className={`rounded-2xl border border-gray-200 bg-white p-5 ${className}`} aria-label="Comparativo da carga tributária">
-        <h3 className="text-center text-lg font-bold text-naf-blue">Comparativo da carga tributária</h3>
-        <p className="mt-4 text-center text-sm text-gray-600">
+      <section className={`rounded-2xl border border-naf-line bg-naf-surface p-5 ${className}`} aria-label="Comparativo da carga tributária">
+        <h3 className="text-center text-lg font-bold text-naf-ink">Comparativo da carga tributária</h3>
+        <p className="mt-4 text-center text-sm text-naf-body">
           {!validos
             ? "Não há dados válidos suficientes para exibir o gráfico."
             : "Não há dados suficientes para exibir o gráfico, pois os dois valores são zero."}
@@ -28,22 +28,22 @@ export default function GraficoComparativo({ impostoPF, impostoPJ, className = "
   const linha = (nome, sigla, valor, largura, cor) => (
     <div className="space-y-2">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
-        <span className="font-semibold text-naf-blue">{nome} ({sigla})</span>
-        <span className="font-bold tabular-nums text-naf-blue">{moeda(valor)}</span>
+        <span className="font-semibold text-naf-ink">{nome} ({sigla})</span>
+        <span className="font-bold tabular-nums text-naf-ink">{moeda(valor)}</span>
       </div>
-      <div className="h-4 overflow-hidden rounded-full bg-gray-100" role="img" aria-label={`${nome}: ${moeda(valor)}, barra proporcional à maior carga tributária`}>
+      <div className="h-4 overflow-hidden rounded-full bg-naf-surface-2" aria-hidden="true">
         <div className={`h-full rounded-full ${cor}`} style={{ width: `${largura}%` }} />
       </div>
     </div>
   );
 
   return (
-    <section className={`rounded-2xl border border-gray-200 bg-white p-6 ${className}`} aria-label="Comparativo da carga tributária">
-      <h3 className="text-center text-lg font-bold text-naf-blue">Comparativo da carga tributária</h3>
-      <p className="mx-auto mt-1 max-w-lg text-center text-xs leading-relaxed text-gray-600">PF e PJ são cenários alternativos. As barras usam a mesma escala para comparar os valores, não representam partes de uma cobrança única.</p>
+    <section className={`rounded-2xl border border-naf-line bg-naf-surface p-6 ${className}`} aria-label="Comparativo da carga tributária">
+      <h3 className="text-center text-lg font-bold text-naf-ink">Comparativo da carga tributária</h3>
+      <p className="mx-auto mt-1 max-w-lg text-center text-xs leading-relaxed text-naf-body">PF e PJ são cenários alternativos. As barras usam a mesma escala para comparar os valores, não representam partes de uma cobrança única.</p>
       <div className="mx-auto mt-6 w-full max-w-xl space-y-5">
         {linha("Pessoa Física", "PF", impostoPF, larguraPF, "bg-blue-600")}
-        {linha("Pessoa Jurídica", "PJ", impostoPJ, larguraPJ, "bg-[#CD371F]")}
+        {linha("Pessoa Jurídica", "PJ", impostoPJ, larguraPJ, "bg-naf-red")}
       </div>
     </section>
   );

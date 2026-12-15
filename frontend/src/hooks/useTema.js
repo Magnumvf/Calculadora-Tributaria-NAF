@@ -20,7 +20,7 @@ function lerTemaInicial() {
 }
 
 /**
- * Hook do tema claro/escuro (funcionalidade opcional da seção 2.5).
+ * Hook do tema claro/escuro (funcionalidade opcional da seção 2.6).
  * Aplica a classe "dark" no <html>, que redefine os tokens de cor do index.css,
  * e persiste a escolha no localStorage.
  */

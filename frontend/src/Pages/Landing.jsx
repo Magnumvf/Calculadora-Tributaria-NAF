@@ -85,18 +85,18 @@ export default function Landing() {
               {faqs.map((faq, index) => (
                 <div 
                   key={index} 
-                  className="bg-naf-surface border border-naf-gray/20 rounded-2xl shadow-sm overflow-hidden transition-all duration-300"
+                  className="bg-naf-surface border border-naf-gray/20 rounded-2xl shadow-sm transition-all duration-300"
                 >
                   <button
                     type="button"
                     aria-expanded={faqAberto === index}
                     aria-controls={`faq-answer-${index}`}
                     onClick={() => toggleFaq(index)}
-                    className="w-full flex justify-between items-center p-6 text-left hover:bg-naf-surface-2 transition cursor-pointer"
+                    className="w-full flex justify-between items-center gap-3 rounded-2xl p-4 text-left hover:bg-naf-surface-2 transition cursor-pointer sm:p-6"
                   >
                     <span className="font-bold text-naf-ink text-lg">{faq.pergunta}</span>
                     <svg 
-                      className={`w-6 h-6 text-naf-alert transform transition-transform duration-300 ${faqAberto === index ? 'rotate-180' : ''}`}
+                      aria-hidden="true" className={`w-6 h-6 shrink-0 text-naf-alert transform transition-transform duration-300 ${faqAberto === index ? 'rotate-180' : ''}`}
                       fill="none" viewBox="0 0 24 24" stroke="currentColor"
                     >
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
