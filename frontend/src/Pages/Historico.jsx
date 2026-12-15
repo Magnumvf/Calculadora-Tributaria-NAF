@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import Footer from "../components/Footer";
 import { useNavigate } from "react-router-dom";
 import api from "../services/api";
-import { gerarCsvHistorico, nomeArquivoHistorico } from "../utils/historicoCsv";
+import { gerarCsvHistorico, gerarExcelHistorico, nomeArquivoHistorico } from "../utils/historicoCsv";
 
 export default function Historico({ abrirSimulacao }) {
   const [calculos, setCalculos] = useState([]);
@@ -41,27 +41,33 @@ export default function Historico({ abrirSimulacao }) {
     if (token) buscarHistorico();
   }, [token]);
 
-  const exportarHistorico = () => {
+  const [exportando, setExportando] = useState(false);
+
+  const exportarHistorico = async (formato) => {
     if (calculos.length === 0) {
       setMensagemExportacao("Não há simulações para exportar.");
       return;
     }
 
     try {
-      const arquivo = new Blob([gerarCsvHistorico(calculos)], { type: "text/csv;charset=utf-8;" });
+      setExportando(true);
+      setMensagemExportacao("Preparando arquivo...");
+      const arquivo = formato === "xlsx" ? await gerarExcelHistorico(calculos) : new Blob([gerarCsvHistorico(calculos)], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(arquivo);
       const link = document.createElement("a");
       link.href = url;
-      link.download = nomeArquivoHistorico();
+      link.download = nomeArquivoHistorico(new Date(), formato);
       link.style.display = "none";
       document.body.appendChild(link);
       link.click();
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      setMensagemExportacao(`${calculos.length} simulação(ões) exportada(s).`);
+      setMensagemExportacao(`${calculos.length} registro(s) exportado(s) em ${formato.toUpperCase()}.`);
     } catch (exportError) {
       console.error("Erro ao exportar histórico:", exportError);
-      setMensagemExportacao("Não foi possível gerar o arquivo CSV.");
+      setMensagemExportacao("Não foi possível gerar o arquivo.");
+    } finally {
+      setExportando(false);
     }
   };
 
@@ -101,14 +107,20 @@ export default function Historico({ abrirSimulacao }) {
           ) : (
             <>
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                <p className="text-sm text-gray-600">A exportação inclui todos os registros carregados do seu histórico.</p>
-                <button
-                  type="button"
-                  onClick={exportarHistorico}
-                  className="rounded-xl bg-naf-blue px-5 py-2.5 font-bold text-white shadow-sm transition hover:bg-[#0c1825] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-naf-red"
-                >
-                  Exportar histórico ({calculos.length})
-                </button>
+                <p className="text-sm text-gray-600">Exportar histórico ({calculos.length} registros)</p>
+                <div className="flex flex-wrap gap-2">
+                  {["csv", "xlsx"].map(formato => (
+                    <button
+                      key={formato}
+                      type="button"
+                      disabled={exportando}
+                      onClick={() => exportarHistorico(formato)}
+                      className="rounded-xl bg-naf-blue px-5 py-2.5 font-bold text-white shadow-sm transition hover:bg-[#0c1825] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-naf-red disabled:opacity-60"
+                    >
+                      {formato === "csv" ? "Baixar CSV" : "Baixar Excel (.xlsx)"}
+                    </button>
+                  ))}
+                </div>
               </div>
               <p className={`mb-3 min-h-5 text-sm ${mensagemExportacao.startsWith("Não foi") ? "text-naf-red" : "text-green-700"}`} role="status" aria-live="polite">{mensagemExportacao}</p>
               <div className="hidden overflow-x-auto rounded-2xl border border-gray-100 shadow-inner lg:block">

@@ -37,3 +37,17 @@ test("escapa aspas e quebra de linha e nomeia arquivo pela data local", () => {
   assert.ok(csv.includes('"Pessoa PJ; Pessoa PF"'));
   assert.equal(nomeArquivoHistorico(new Date(2026, 10, 1)), "historico_calculadora_tributaria_2026-11-01.csv");
 });
+
+test("gera Excel com valores e campos ausentes", async () => {
+  const { gerarExcelHistorico } = await import("./historicoCsv.js");
+  const arquivo = await gerarExcelHistorico([{ faturamento: 1200, fatorR: 0.28 }, { custos: 0 }]);
+  assert.equal(arquivo.type, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  assert.equal(await arquivo.slice(0, 2).text(), "PK");
+  assert.equal(nomeArquivoHistorico(new Date(2026, 10, 1), "xlsx"), "historico_calculadora_tributaria_2026-11-01.xlsx");
+});
+
+test("protege textos do CSV contra fórmulas e preserva zeros", () => {
+  const csv = gerarCsvHistorico([{ tipoProfissao: "=1+1", custos: 0 }]);
+  assert.ok(csv.includes("'=1+1"));
+  assert.ok(csv.includes('"0,00"'));
+});
