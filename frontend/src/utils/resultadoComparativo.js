@@ -32,7 +32,15 @@ export function resultadoComparativo(calculo) {
   const aliquota = Number.isFinite(taxaSalva) ? taxaSalva : taxasLegadas[profissao] ?? null;
   const simples = detalhe?.simples ?? (Number.isFinite(renda) && Number.isFinite(aliquota) ? renda * aliquota : null);
   const salarioBase = detalhe?.salarioBase ?? (Number.isFinite(renda) && Number.isFinite(aliquota) ? Math.max(renda * 0.28, 1621) : null);
-  const inss = detalhe?.inss ?? (salarioBase === null ? null : salarioBase * 0.11);
+  const taxaInss = detalhe?.aliquotaInss ?? calculo.aliquotaInss;
+  const aliquotaInss = Number.isFinite(taxaInss)
+    ? taxaInss.toLocaleString("pt-BR", { style: "percent", maximumFractionDigits: 2 })
+    : null;
+  const inss = detalhe?.inss ?? (salarioBase !== null && Number.isFinite(taxaInss)
+    ? salarioBase * taxaInss
+    : Number.isFinite(impostoPJ) && simples !== null && impostoPJ >= simples
+      ? impostoPJ - simples
+      : null);
   const anexoSalvo = detalhe?.anexo ?? anexo;
   const anexoLegado = profissao === "advogado" ? "Anexo IV" : ["psicologo", "arquiteto"].includes(profissao) ? "Anexo III" : null;
   const aliquotaTexto = Number.isFinite(aliquota)
@@ -50,6 +58,7 @@ export function resultadoComparativo(calculo) {
       fatorR: detalhe?.fatorR ?? fatorR ?? null,
       salarioBase,
       inss,
+      aliquotaInss,
       total: impostoPJ,
     },
     maisVantajoso: melhorOpcao,

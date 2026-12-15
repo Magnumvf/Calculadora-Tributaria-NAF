@@ -1,7 +1,6 @@
 import { useState } from "react";
 import Footer from "../components/Footer";
 import { Link, Navigate } from "react-router-dom";
-import html2pdf from "html2pdf.js";
 import useSimulacao from "../hooks/useSimulacao";
 import GraficoComparativo from "../components/GraficoComparativo";
 
@@ -15,44 +14,18 @@ const nomesProfissao = {
   dentista: "Dentista"
 };
 
-function normalizarCoresPdf(documento) {
-  const contexto = documento.createElement("canvas").getContext("2d");
-  if (!contexto) return;
+function dataHoraEmissao() {
+  return new Intl.DateTimeFormat("pt-BR", {
+    dateStyle: "short", timeStyle: "short", timeZone: "America/Fortaleza",
+  }).format(new Date());
+}
 
-  const coresCompativeis = new Map();
-  const visitarRegras = (regras) => {
-    for (const regra of regras) {
-      if (regra.style) {
-        for (let indice = 0; indice < regra.style.length; indice += 1) {
-          const propriedade = regra.style.item(indice);
-          const valor = regra.style.getPropertyValue(propriedade).trim();
-          if (!propriedade.startsWith("--") || !/^oklch\(/i.test(valor)) continue;
-
-          contexto.clearRect(0, 0, 1, 1);
-          contexto.fillStyle = "#010203";
-          contexto.fillStyle = valor;
-          if (contexto.fillStyle === "#010203") continue;
-
-          contexto.fillRect(0, 0, 1, 1);
-          const [vermelho, verde, azul] = contexto.getImageData(0, 0, 1, 1).data;
-          coresCompativeis.set(propriedade, `rgb(${vermelho}, ${verde}, ${azul})`);
-        }
-      }
-      if (regra.cssRules) visitarRegras(regra.cssRules);
-    }
-  };
-
-  for (const folha of documento.styleSheets) {
-    try {
-      visitarRegras(folha.cssRules);
-    } catch {
-      // Folhas externas não acessíveis não fazem parte do CSS local do relatório.
-    }
-  }
-
-  for (const [propriedade, cor] of coresCompativeis) {
-    documento.documentElement.style.setProperty(propriedade, cor);
-  }
+function AvisoEstimativa() {
+  return (
+    <p className="mt-2 rounded-lg bg-[#fff4e5] px-3 py-2 text-center text-sm text-[#78350f]">
+      <strong>Aviso de estimativa</strong> · Os valores são aproximados e não substituem a orientação de um profissional contábil.
+    </p>
+  );
 }
 
 export default function Comparativo() {
@@ -64,7 +37,7 @@ export default function Comparativo() {
   const [emailInvalido, setEmailInvalido] = useState(false);
   const [gerandoPdf, setGerandoPdf] = useState(false);
   const [enviandoEmail, setEnviandoEmail] = useState(false);
-  const [dataGeracaoPdf, setDataGeracaoPdf] = useState("");
+  const [emissao, setEmissao] = useState(dataHoraEmissao);
   const [erroPdf, setErroPdf] = useState("");
   const calculo = simulacao?.calculo;
   const resultado = simulacao?.resultado;
@@ -94,52 +67,12 @@ export default function Comparativo() {
   const gerarPDF = async () => {
     setErroPdf("");
     setGerandoPdf(true);
-    setDataGeracaoPdf(new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date()));
-    const elemento = document.getElementById("resultado-comparativo");
-    
-    if (!elemento) {
-      setErroPdf("Não foi possível localizar o relatório para gerar o PDF.");
-      setGerandoPdf(false);
-      return;
-    }
-
+    const data = dataHoraEmissao();
+    setEmissao(data);
     try {
-      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-      const opcoes = {
-        margin:       10,
-        filename:     `Comparativo_Tributario_${profissao}.pdf`,
-        image:        { type: 'jpeg', quality: 0.98 },
-        html2canvas:  {
-          scale: 2,
-          useCORS: true,
-          backgroundColor: "#ffffff",
-          onclone: (documentoClonado) => normalizarCoresPdf(documentoClonado),
-        },
-        jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' },
-        pagebreak:    { mode: ["css"], before: [".pdf-pagina-memoria"], avoid: ["tr"] }
-      };
-
-      const worker = html2pdf().set(opcoes).from(elemento).toContainer();
-      const workerComQuebraValidada = worker.get("container", (container) => {
-        const memoria = container.querySelector(".pdf-pagina-memoria");
-        const espacador = memoria?.previousElementSibling;
-        const alturaEspacador = Number.parseFloat(espacador?.style.height || "");
-        const alturaPagina = worker.prop.pageSize.inner.px.height;
-
-        if (
-          !memoria ||
-          !espacador ||
-          espacador.style.display !== "block" ||
-          !Number.isFinite(alturaEspacador)
-        ) return;
-
-        // O pagebreak do html2pdf insere uma página inteira quando o alvo já
-        // começa numa página posterior. Nesse caso, a quebra é desnecessária.
-        const inicioSemEspacador = memoria.getBoundingClientRect().top - alturaEspacador;
-        if (Math.floor(inicioSemEspacador / alturaPagina) >= 1) espacador.remove();
-      });
-
-      await workerComQuebraValidada.toCanvas().toPdf().save();
+      const { criarRelatorio } = await import("../utils/relatorioPdf.js");
+      const pdf = criarRelatorio(calculo, resultado, nomesProfissao[profissao] || profissao, data);
+      pdf.save(`Comparativo_Tributario_${profissao}.pdf`);
     } catch (error) {
       console.error("Falha ao processar o arquivo PDF:", error);
       setErroPdf("Não foi possível gerar o PDF. Tente novamente.");
@@ -165,7 +98,8 @@ export default function Comparativo() {
                   <p className="mt-1 text-sm font-bold text-naf-ink">Universidade Christus</p>
                   <h2 className="mt-4 text-2xl font-bold leading-tight text-naf-ink">Relatório Comparativo de Tributação</h2>
                   <p className="mt-1 text-base font-medium text-naf-body">Pessoa Física x Pessoa Jurídica</p>
-                  <p className="mt-3 text-xs text-naf-body">Emitido em {dataGeracaoPdf || "data e hora registradas ao baixar o PDF"}</p>
+                  <p className="mt-3 text-xs text-naf-body">Emitido em {emissao} (horário de Fortaleza)</p>
+                  <AvisoEstimativa />
                 </header>
 
                 <section className="mb-6 rounded-xl bg-naf-surface-2 p-4" style={{ breakInside: "avoid" }}>
@@ -200,7 +134,7 @@ export default function Comparativo() {
                       {resultado.pj.simples !== null && <div className="flex flex-wrap justify-between gap-x-3 gap-y-1"><span>Simples Nacional · {resultado.pj.anexo || "anexo não registrado"} ({resultado.pj.aliquota || "alíquota não disponível"})</span><span className="font-medium tabular-nums">{formatarMoeda(resultado.pj.simples)}</span></div>}
                       {resultado.pj.fatorR !== null && resultado.pj.fatorR !== undefined && <div className="flex flex-wrap justify-between gap-x-3 gap-y-1"><span>Fator R</span><span className="font-medium tabular-nums">{formatarPercentual(resultado.pj.fatorR)}</span></div>}
                       {resultado.pj.salarioBase !== null && <div className="flex flex-wrap justify-between gap-x-3 gap-y-1"><span>Base do pró-labore</span><span className="font-medium tabular-nums">{formatarMoeda(resultado.pj.salarioBase)}</span></div>}
-                      {resultado.pj.inss !== null && <div className="flex flex-wrap justify-between gap-x-3 gap-y-1"><span>INSS (11%)</span><span className="font-medium tabular-nums">{formatarMoeda(resultado.pj.inss)}</span></div>}
+                      {resultado.pj.inss !== null && <div className="flex flex-wrap justify-between gap-x-3 gap-y-1"><span>INSS ({resultado.pj.aliquotaInss ?? "Não informado"})</span><span className="font-medium tabular-nums">{formatarMoeda(resultado.pj.inss)}</span></div>}
                     </div>
                     <div className="mt-4 flex flex-wrap items-baseline justify-between gap-2 border-t border-naf-line pt-3"><span className="font-bold text-naf-ink">Total mensal</span><span className="text-xl font-extrabold tabular-nums text-naf-alert">{formatarMoeda(resultado.pj.total)}</span></div>
                   </div>
@@ -216,8 +150,9 @@ export default function Comparativo() {
                       <p className="text-xs font-bold uppercase tracking-widest text-naf-alert">NAF · Universidade Christus</p>
                       <h3 className="mt-1 text-xl font-bold text-naf-ink">Memória de Cálculo</h3>
                     </div>
-                    <p className="text-right text-xs text-naf-body">Continuação do relatório<br />Emitido em {dataGeracaoPdf}</p>
+                    <p className="text-right text-xs text-naf-body">Continuação do relatório<br />Emitido em {emissao}</p>
                   </div>
+                  <AvisoEstimativa />
                   <div className="mb-5 grid grid-cols-1 gap-2 rounded-xl bg-naf-surface-2 p-3 text-center sm:grid-cols-3" style={{ breakInside: "avoid" }}>
                     <div><p className="text-[10px] font-semibold uppercase tracking-wide text-naf-body">Total PF</p><p className="mt-1 text-sm font-bold tabular-nums text-naf-ink">{formatarMoeda(resultado.pf.imposto)}</p></div>
                     <div><p className="text-[10px] font-semibold uppercase tracking-wide text-naf-body">Total PJ</p><p className="mt-1 text-sm font-bold tabular-nums text-naf-ink">{formatarMoeda(resultado.pj.total)}</p></div>
@@ -253,7 +188,7 @@ export default function Comparativo() {
                       <thead className="bg-naf-surface-2 text-naf-ink"><tr><th scope="col" className="px-1 py-2 font-semibold sm:p-3">Tributo</th><th scope="col" className="px-1 py-2 font-semibold sm:p-3">Base de cálculo</th><th scope="col" className="px-1 py-2 font-semibold sm:p-3">Alíquota</th><th scope="col" className="px-1 py-2 font-semibold sm:p-3">Valor calculado</th></tr></thead>
                       <tbody>
                         {resultado.pj.simples !== null && <tr className="border-t border-naf-line" style={{ breakInside: "avoid" }}><td className="px-1 py-2 align-top sm:p-3 font-medium">Simples Nacional · {resultado.pj.anexo || "anexo não registrado"}</td><td className="px-1 py-2 align-top sm:p-3 tabular-nums">{formatarMoeda(calculo.faturamento)}</td><td className="px-1 py-2 align-top sm:p-3">{resultado.pj.aliquota || "Não disponível"}</td><td className="px-1 py-2 align-top sm:p-3 font-semibold tabular-nums">{formatarMoeda(resultado.pj.simples)}</td></tr>}
-                        {resultado.pj.salarioBase !== null && resultado.pj.inss !== null && <tr className="border-t border-naf-line" style={{ breakInside: "avoid" }}><td className="px-1 py-2 align-top sm:p-3 font-medium">INSS sobre pró-labore</td><td className="px-1 py-2 align-top sm:p-3 tabular-nums">{formatarMoeda(resultado.pj.salarioBase)}</td><td className="px-1 py-2 align-top sm:p-3">11%</td><td className="px-1 py-2 align-top sm:p-3 font-semibold tabular-nums">{formatarMoeda(resultado.pj.inss)}</td></tr>}
+                        {resultado.pj.salarioBase !== null && resultado.pj.inss !== null && <tr className="border-t border-naf-line" style={{ breakInside: "avoid" }}><td className="px-1 py-2 align-top sm:p-3 font-medium">INSS sobre pró-labore</td><td className="px-1 py-2 align-top sm:p-3 tabular-nums">{formatarMoeda(resultado.pj.salarioBase)}</td><td className="px-1 py-2 align-top sm:p-3">{resultado.pj.aliquotaInss ?? "Não informado"}</td><td className="px-1 py-2 align-top sm:p-3 font-semibold tabular-nums">{formatarMoeda(resultado.pj.inss)}</td></tr>}
                       </tbody>
                     </table>
                   </div>
@@ -266,9 +201,9 @@ export default function Comparativo() {
               </div>
 
               <div className="px-6 md:px-8 pb-8 pt-4 flex flex-col gap-4 border-t border-naf-line">
-                <button id="baixar-pdf" type="button" onClick={gerarPDF} disabled={gerandoPdf} className={`w-full rounded-xl bg-naf-blue py-3 font-bold text-white shadow-md transition-all duration-[400ms] ${gerandoPdf ? 'cursor-wait opacity-70' : 'cursor-pointer hover:-translate-y-1 hover:bg-[#0c1825]'}`}>
-                  <svg aria-hidden="true" className={`w-5 h-5 ${gerandoPdf ? 'animate-bounce' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
-                  {gerandoPdf ? "Processando e Baixando PDF..." : "Baixar Relatório Oficial em PDF"}
+                <button id="baixar-pdf" type="button" onClick={gerarPDF} disabled={gerandoPdf} className={`flex w-full items-center justify-center gap-2 rounded-xl bg-naf-blue px-2 py-3 text-center font-bold text-white shadow-md transition-all duration-[400ms] ${gerandoPdf ? 'cursor-wait opacity-70' : 'cursor-pointer hover:-translate-y-1 hover:bg-[#0c1825]'}`}>
+                  <svg aria-hidden="true" className={`h-5 w-5 shrink-0 ${gerandoPdf ? 'animate-bounce' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                  {gerandoPdf ? "Gerando PDF..." : "Baixar relatório em PDF"}
                 </button>
 
                 <div className="text-center mt-2">
