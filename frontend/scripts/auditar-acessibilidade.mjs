@@ -1,116 +1,245 @@
-// Auditoria de acessibilidade (M4): Lighthouse + checagem de rolagem horizontal em 320 px.
-// Roda todas as rotas da aplicação no tema escolhido e salva relatórios HTML,
-// capturas de tela em 320 px e um resumo em JSON.
-//
-// Pré-requisitos (ferramentas de auditoria, não fazem parte do build):
-//   npm i --no-save lighthouse puppeteer-core chrome-launcher
-//   npm run build && npx vite preview --port 4173
-// Uso:
-//   node scripts/auditar-acessibilidade.mjs http://localhost:4173 ./auditoria claro
-//   node scripts/auditar-acessibilidade.mjs http://localhost:4173 ./auditoria-escuro escuro
-// Ajuste chromePath abaixo se o Chrome estiver em outro caminho.
-import fs from "node:fs";
-import path from "node:path";
-import * as chromeLauncher from "chrome-launcher";
+import assert from "node:assert/strict";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { setTimeout as aguardar } from "node:timers/promises";
+import { startFlow } from "lighthouse";
 import puppeteer from "puppeteer-core";
-import lighthouse from "lighthouse";
 
-const [base = "http://localhost:4173", saida = "./saida", tema = "claro"] = process.argv.slice(2);
-fs.mkdirSync(saida, { recursive: true });
-
-const rotas = [
-  ["/", false], ["/inicio", false], ["/login", false], ["/cadastro", false], ["/RecuperarSenha", false],
-  ["/faq", false], ["/sobre", false], ["/pagina-inexistente", false],
-  ["/Home", true], ["/calculo-pf", true], ["/calculo-pj", true], ["/comparativo", true], ["/historico", true],
+const [endereco = "http://localhost:4173", pasta = "../docs/acessibilidade"] = process.argv.slice(2);
+const base = new URL(endereco);
+const { CHROME_PATH, AUDITORIA_EMAIL, AUDITORIA_SENHA } = process.env;
+const saida = resolve(pasta);
+const rotasPublicas = [
+  ["/", "calculadora"],
+  ["/inicio", "apresentacao"],
+  ["/login", "login"],
+  ["/cadastro", "cadastro"],
+  ["/RecuperarSenha", "recuperar-senha"],
+  ["/redefinir-senha", "link-invalido"],
+  ["/faq", "faq"],
+  ["/sobre", "sobre"],
+  ["/pagina-inexistente", "404"],
+];
+const rotasProtegidas = [
+  ["/Home", "painel"],
+  ["/calculo-pf", "calculo-pf"],
+  ["/calculo-pj", "calculo-pj"],
 ];
 
-const chrome = await chromeLauncher.launch({
-  chromePath: process.env.CHROME_PATH || "/usr/bin/google-chrome",
-  chromeFlags: ["--headless=new", "--no-sandbox", "--disable-gpu"],
-});
-const browser = await puppeteer.connect({ browserURL: `http://127.0.0.1:${chrome.port}` });
+assert(["localhost", "127.0.0.1", "[::1]"].includes(base.hostname), "Use uma instância local com dados de teste.");
+assert(CHROME_PATH, "Informe o caminho do executável do Chrome em CHROME_PATH.");
+await mkdir(saida, { recursive: true });
 
-// Prepara o armazenamento da origem: tema escolhido e um token fictício
-// para que as páginas internas renderizem o formulário (sem backend).
-async function prepararStorage(comToken) {
-  const page = await browser.newPage();
-  await page.goto(base, { waitUntil: "networkidle0" });
-  await page.evaluate((t, tk) => {
-    localStorage.setItem("naf-tema", t);
-    if (tk) localStorage.setItem("token", "token-de-teste");
-    else localStorage.removeItem("token");
-  }, tema === "escuro" ? "escuro" : "claro", comToken);
-  await page.close();
-}
-
+const downloads = await mkdtemp(join(tmpdir(), "naf-auditoria-"));
 const resumo = [];
-for (const [rota, comToken] of rotas) {
-  await prepararStorage(comToken);
+let browser;
 
-  // 1) Largura de 320 px: o documento não pode ser mais largo que a tela.
-  const page = await browser.newPage();
-  await page.setViewport({ width: 320, height: 640, deviceScaleFactor: 1 });
-  await page.goto(base + rota, { waitUntil: "networkidle0" });
-  await new Promise((r) => setTimeout(r, 1500));
-  const larguras = await page.evaluate(() => ({
-    doc: document.documentElement.scrollWidth,
-    body: document.body.scrollWidth,
-    urlFinal: location.pathname,
-    titulo: document.querySelector("main h1, main h2")?.textContent?.trim() || "",
-    comparativoCarregado: Boolean(document.querySelector("#resultado-comparativo")),
-    historicoComDados: Boolean(document.querySelector("tbody tr, main article button")),
-    temErro: Boolean(document.querySelector('[role="alert"]')),
-    largos: [...document.querySelectorAll("body *")]
-      .filter((el) => el.getBoundingClientRect().right > 321 && getComputedStyle(el).position !== "absolute")
-      .slice(0, 5)
-      .map((el) => `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)} → ${Math.round(el.getBoundingClientRect().right)}px`),
-  }));
-  const motivoIgnorado = larguras.urlFinal !== rota
-    ? `Redirecionada para ${larguras.urlFinal}`
-    : !larguras.titulo
-      ? "Conteúdo principal não carregado"
-      : rota === "/comparativo" && !larguras.comparativoCarregado
-        ? "Comparativo sem simulação carregada"
-        : rota === "/historico" && (!larguras.historicoComDados || larguras.temErro)
-          ? "Histórico sem dados carregados"
-          : "";
-  if (motivoIgnorado) {
-    resumo.push({ rota, auditada: false, motivo: motivoIgnorado, urlFinal: larguras.urlFinal });
-    await page.close();
-    continue;
-  }
-
-  const nome = rota === "/" ? "calculadora" : rota.slice(1).toLowerCase();
-  await page.screenshot({ path: path.join(saida, `320px-${nome}.png`), fullPage: true });
-  await page.close();
-
-  // 2) Lighthouse, categoria acessibilidade (emulação móvel padrão).
-  const r = await lighthouse(base + rota, {
-    port: chrome.port,
-    onlyCategories: ["accessibility"],
-    disableStorageReset: true,
-    output: "html",
-    logLevel: "error",
-  });
-  fs.writeFileSync(path.join(saida, `lighthouse-${nome}.html`), r.report);
-  const falhas = Object.values(r.lhr.audits)
-    .filter((a) => a.score !== null && a.score < 1 && a.scoreDisplayMode === "binary")
-    .map((a) => a.id);
-  resumo.push({
-    rota,
-    auditada: true,
-    urlFinal: larguras.urlFinal,
-    titulo: larguras.titulo,
-    acessibilidade: Math.round(r.lhr.categories.accessibility.score * 100),
-    largura320: larguras.doc,
-    semRolagemHorizontal: larguras.doc <= 320,
-    falhas,
-    largos: larguras.largos,
-  });
+async function abrir(page, rota) {
+  await page.goto(new URL(rota, base).href, { waitUntil: "domcontentloaded" });
+  await page.waitForSelector("main h1");
 }
 
-fs.writeFileSync(path.join(saida, "resumo.json"), JSON.stringify(resumo, null, 2));
-console.table(resumo.map(({ largos, falhas, ...r }) => ({ ...r, falhas: (falhas || []).join(",") })));
-for (const r of resumo) if (r.auditada && r.largos.length && !r.semRolagemHorizontal) console.log(r.rota, r.largos);
-await browser.disconnect();
-await chrome.kill();
+async function verificarTeclado(page, largura) {
+  await page.keyboard.press("Tab");
+  assert(await page.evaluate(() => (
+    document.activeElement.matches(".skip-link") &&
+    getComputedStyle(document.activeElement).outlineStyle !== "none"
+  )), "O link para pular a navegação deve receber foco visível.");
+
+  await page.keyboard.press("Enter");
+  assert(await page.evaluate(() => document.activeElement.id === "conteudo-principal"));
+  if (largura === 320) {
+    const menu = await page.$("button[aria-controls='menu-principal']");
+    await menu.focus();
+    await page.keyboard.press("Enter");
+    assert.equal(await menu.evaluate((botao) => botao.getAttribute("aria-expanded")), "true");
+    await page.keyboard.press("Escape");
+    assert.equal(await menu.evaluate((botao) => botao.getAttribute("aria-expanded")), "false");
+    assert(await menu.evaluate((botao) => botao === document.activeElement));
+  }
+}
+
+async function registrar(page, tema, largura, rota, estado, preparar) {
+  const linha = { tema, largura, rota, estado };
+  try {
+    await preparar();
+    await page.waitForFunction((esperada) => location.pathname === esperada, {}, rota);
+    await page.waitForSelector("main h1");
+    await page.waitForFunction(() => [...document.querySelectorAll("main .opacity-0")]
+      .every((elemento) => !elemento.checkVisibility({ opacityProperty: false })));
+    assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), tema);
+    const larguraDocumento = await page.evaluate(() => Math.max(
+      document.body.scrollWidth,
+      document.documentElement.scrollWidth,
+    ));
+    const flow = await startFlow(page, {
+      name: `${rota}, ${estado}, ${tema}, ${largura} px`,
+      config: { extends: "lighthouse:default", settings: { onlyCategories: ["accessibility"] } },
+      flags: { screenEmulation: { disabled: true } },
+    });
+    await flow.snapshot({ name: estado });
+    const { steps } = await flow.createFlowResult();
+    const { lhr } = steps[0];
+    const pontuacao = lhr.categories.accessibility.score;
+    assert(Number.isFinite(pontuacao), "O Lighthouse não retornou uma nota de acessibilidade.");
+    const arquivo = `lighthouse-${tema}-${largura}-${estado}.html`;
+    await writeFile(join(saida, arquivo), await flow.generateReport());
+    Object.assign(linha, {
+      pontuacao: Math.round(pontuacao * 100),
+      semRolagemHorizontal: larguraDocumento <= largura,
+      larguraDocumento,
+      arquivo,
+      auditoriasComFalha: Object.values(lhr.audits)
+        .filter(({ score, scoreDisplayMode }) => scoreDisplayMode === "binary" && score < 1)
+        .map(({ id }) => id),
+    });
+  } catch (erro) {
+    linha.falha = erro.message;
+  }
+  resumo.push(linha);
+}
+
+async function autenticar(page) {
+  await abrir(page, "/login");
+  await page.type("#login-email", AUDITORIA_EMAIL);
+  await page.type("#login-password", AUDITORIA_SENHA);
+  await page.click("form button[type='submit']");
+  await page.waitForFunction(() => location.pathname === "/" && localStorage.getItem("token"));
+}
+
+async function baixarPdf(page, pastaDownloads) {
+  await page.click("#baixar-pdf");
+  const arquivo = join(pastaDownloads, "Comparativo_Tributario_medico.pdf");
+  for (let tentativa = 0; tentativa < 60; tentativa += 1) {
+    const conteudo = await readFile(arquivo).catch((erro) => {
+      if (erro.code === "ENOENT") return null;
+      throw erro;
+    });
+    if (conteudo) {
+      assert.equal(conteudo.subarray(0, 5).toString(), "%PDF-");
+      assert(conteudo.subarray(-128).includes("%%EOF"));
+      return;
+    }
+    await aguardar(500);
+  }
+  throw new Error("O download de um PDF válido não foi confirmado.");
+}
+
+async function auditarConfiguracao(tema, largura) {
+  const pastaDownloads = join(downloads, `${tema}-${largura}`);
+  await mkdir(pastaDownloads);
+  const context = await browser.createBrowserContext({
+    downloadBehavior: { policy: "allow", downloadPath: pastaDownloads },
+  });
+  try {
+    const page = await context.newPage();
+    page.setDefaultTimeout(10000);
+    await page.setViewport({ width: largura, height: 820 });
+    await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
+    await abrir(page, "/");
+    if (await page.evaluate(() => document.documentElement.dataset.theme) !== tema) {
+      if (largura === 320) await page.click("button[aria-controls='menu-principal']");
+      await page.click("button[aria-pressed]");
+    }
+    await page.waitForFunction((esperado) => localStorage.getItem("naf-tema") === esperado, {}, tema);
+
+    await abrir(page, "/comparativo");
+    await page.waitForFunction(() => location.pathname === "/");
+    await abrir(page, "/");
+    try {
+      await verificarTeclado(page, largura);
+      resumo.push({ tema, largura, rota: "/", estado: "redirecionamento-e-teclado", verificado: true });
+    } catch (erro) {
+      resumo.push({ tema, largura, rota: "/", estado: "redirecionamento-e-teclado", falha: erro.message });
+    }
+    for (const [rota, estado] of rotasPublicas) {
+      await registrar(page, tema, largura, rota, estado, () => abrir(page, rota));
+    }
+    await registrar(page, tema, largura, "/redefinir-senha", "formulario-nova-senha", async () => {
+      // O token sintético serve apenas para renderizar o formulário e nunca é enviado.
+      await abrir(page, `/redefinir-senha#token=${"0".repeat(64)}`);
+      await page.waitForSelector("#confirmar-senha");
+    });
+
+    const estadosComConta = [
+      ...rotasProtegidas,
+      ["/", "formulario-fator-r"],
+      ["/comparativo", "comparativo-com-resultado"],
+      ["/historico", "historico-com-registros"],
+    ];
+    try {
+      assert(AUDITORIA_EMAIL && AUDITORIA_SENHA, "Informe as credenciais de uma conta de teste local.");
+      await autenticar(page);
+    } catch (erro) {
+      for (const [rota, estado] of estadosComConta) {
+        resumo.push({ tema, largura, rota, estado, falha: erro.message });
+      }
+      return;
+    }
+
+    for (const [rota, estado] of rotasProtegidas) {
+      await registrar(page, tema, largura, rota, estado, () => abrir(page, rota));
+    }
+    await registrar(page, tema, largura, "/", "formulario-fator-r", async () => {
+      await abrir(page, "/");
+      await page.select("#profissao", "medico");
+      await page.waitForSelector("#folha", { visible: true });
+      await page.type("#renda", "8000");
+      await page.type("#custos", "1000");
+      await page.click("form button[type='submit']");
+      await page.waitForFunction(() => document.querySelector("#folha")?.getAttribute("aria-invalid") === "true");
+      await page.type("#folha", "2500");
+    });
+    await registrar(page, tema, largura, "/comparativo", "comparativo-com-resultado", async () => {
+      await page.click("form button[type='submit']");
+      await page.waitForSelector("#resultado-comparativo");
+      await page.click("button[aria-controls='formulario-email-comparativo']");
+      await page.waitForSelector("#comparativo-email", { visible: true });
+    });
+
+    try {
+      await baixarPdf(page, pastaDownloads);
+      resumo.push({ tema, largura, rota: "/comparativo", estado: "download-pdf", verificado: true });
+    } catch (erro) {
+      resumo.push({ tema, largura, rota: "/comparativo", estado: "download-pdf", falha: erro.message });
+    }
+    await registrar(page, tema, largura, "/historico", "historico-com-registros", async () => {
+      await abrir(page, "/historico");
+      await page.waitForSelector("main li h2");
+    });
+    const abrirComparativo = await page.$("main li button");
+    await abrirComparativo?.click();
+    await page.waitForSelector("#resultado-comparativo");
+    resumo.push({ tema, largura, rota: "/historico", estado: "reabrir-simulacao", verificado: true });
+  } finally {
+    await context.close();
+  }
+}
+
+try {
+  browser = await puppeteer.launch({ executablePath: CHROME_PATH, headless: true });
+  for (const tema of ["claro", "escuro"]) {
+    for (const largura of [320, 1440]) {
+      try {
+        await auditarConfiguracao(tema, largura);
+      } catch (erro) {
+        resumo.push({ tema, largura, estado: "fluxo-qa", falha: erro.message });
+      }
+    }
+  }
+} finally {
+  try {
+    await browser?.close();
+  } finally {
+    await rm(downloads, { recursive: true, force: true });
+    await writeFile(join(saida, "resumo.json"), JSON.stringify(resumo, null, 2) + "\n");
+  }
+}
+
+console.table(resumo.map(({ auditoriasComFalha, ...linha }) => ({
+  ...linha,
+  auditoriasComFalha: auditoriasComFalha?.join(", "),
+})));
+if (resumo.some(({ falha, pontuacao, semRolagemHorizontal }) =>
+  falha || pontuacao < 90 || semRolagemHorizontal === false)) process.exitCode = 1;

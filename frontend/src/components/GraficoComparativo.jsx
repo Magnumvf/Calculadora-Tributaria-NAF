@@ -30,26 +30,31 @@ export default function GraficoComparativo({ impostoPF, impostoPJ, className = "
         events: [],
         scales: {
           x: { beginAtZero: true, display: false, max: Math.max(impostoPF, impostoPJ) || 1 },
-          y: { grid: { display: false }, ticks: { color: "#132436", font: { weight: "bold" } } },
+          y: { grid: { display: false }, ticks: { color: () => getComputedStyle(canvas.current).color, font: { weight: "bold" } } },
         },
       },
     });
-    return () => grafico.destroy();
+    const tema = new MutationObserver(() => grafico.update("none"));
+    tema.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => {
+      tema.disconnect();
+      grafico.destroy();
+    };
   }, [validos, impostoPF, impostoPJ]);
 
   return (
-    <section className={`rounded-2xl border border-gray-200 bg-white p-4 ${className}`} aria-label="Comparativo da carga tributária">
-      <h3 className="text-center text-lg font-bold text-naf-blue">Tributos mensais por regime</h3>
+    <section className={`rounded-2xl border border-naf-line bg-naf-surface text-naf-ink p-4 ${className}`} aria-label="Comparativo da carga tributária">
+      <h3 className="text-center text-lg font-bold text-naf-ink">Tributos mensais por regime</h3>
       {validos ? (
         <>
-          <div className="relative h-24 [&>img]:h-full [&>img]:w-full">
+          <div className="relative h-24">
             <canvas ref={canvas} aria-hidden="true" />
           </div>
           <dl className="flex flex-wrap justify-between gap-2 text-sm tabular-nums">
             {["Pessoa Física (PF)", "Pessoa Jurídica (PJ)"].map((nome, i) => (
               <div key={nome}>
                 <dt>{nome}</dt>
-                <dd className="font-bold" style={{ color: cores[i] }}>{moeda.format(i === 0 ? impostoPF : impostoPJ)}</dd>
+                <dd className="font-bold">{moeda.format(i === 0 ? impostoPF : impostoPJ)}</dd>
               </div>
             ))}
           </dl>

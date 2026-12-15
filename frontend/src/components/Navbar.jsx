@@ -46,17 +46,24 @@ export default function Navbar({ onLogout }) {
   useEffect(() => {
     if (localizacaoAnterior.current !== location.pathname && menuAberto) {
       setMenuAberto(false);
-      document.getElementById("conteudo-principal")?.focus();
     }
     localizacaoAnterior.current = location.pathname;
   }, [location.pathname, menuAberto]);
+
+  function fecharAoNavegar(event) {
+    if (!menuAberto || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    setMenuAberto(false);
+    if (event.currentTarget.pathname === location.pathname) {
+      document.getElementById("conteudo-principal")?.focus();
+    }
+  }
 
   const linkClass = "rounded-lg px-3 py-2 text-sm font-medium hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
 
   return (
     <nav aria-label="Navegação principal" className="w-full bg-naf-blue text-white shadow-lg">
       <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4">
-        <Link to="/" className="rounded text-xl font-bold focus-visible:outline-2 focus-visible:outline-white">
+        <Link to="/" onClick={fecharAoNavegar} className="rounded text-xl font-bold focus-visible:outline-2 focus-visible:outline-white">
           Calculadora Tributária
         </Link>
         <button
@@ -71,7 +78,7 @@ export default function Navbar({ onLogout }) {
         </button>
         <div id="menu-principal" className={`${menuAberto ? "flex" : "hidden"} w-full flex-col gap-1 lg:flex lg:w-auto lg:flex-row lg:flex-wrap lg:items-center`}>
           {links.map(([path, label]) => (
-            <NavLink key={path} to={path} end className={({ isActive }) => `${linkClass} ${isActive ? "bg-white/15 underline underline-offset-4" : ""}`}>
+            <NavLink key={path} to={path} end onClick={fecharAoNavegar} className={({ isActive }) => `${linkClass} ${isActive ? "bg-white/15 underline underline-offset-4" : ""}`}>
               {label}
             </NavLink>
           ))}
@@ -79,8 +86,8 @@ export default function Navbar({ onLogout }) {
             <button type="button" onClick={handleLogout} className={`${linkClass} border border-white/50 cursor-pointer`}>Sair</button>
           ) : (
             <>
-              <NavLink to="/login" className={linkClass}>Entrar</NavLink>
-              <NavLink to="/cadastro" className={linkClass}>Criar conta</NavLink>
+              <NavLink to="/login" onClick={fecharAoNavegar} className={linkClass}>Entrar</NavLink>
+              <NavLink to="/cadastro" onClick={fecharAoNavegar} className={linkClass}>Criar conta</NavLink>
             </>
           )}
           <button
@@ -89,7 +96,7 @@ export default function Navbar({ onLogout }) {
             onClick={alternarTema}
             className={linkClass}
           >
-            Tema {tema === "escuro" ? "escuro" : "claro"}
+            Tema escuro
           </button>
         </div>
       </div>

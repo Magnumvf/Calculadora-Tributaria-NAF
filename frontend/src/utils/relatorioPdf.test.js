@@ -20,5 +20,15 @@ for (const fatorR of [null, 0.28]) {
     assert.equal(conteudo.match(/Aviso de estimativa/g)?.length, 2);
     assert.ok(conteudo.includes("R$ 1.566,27"));
     assert.ok(conteudo.includes("INSS sobre pró-labore"));
+    assert.ok(conteudo.includes("(Não informado)"));
+    assert.ok(!conteudo.includes("(11%)"));
   });
 }
+
+test("imprime a alíquota de INSS registrada na memória de cálculo", () => {
+  const calculo = { detalhe: { salarioBase: 2000, inss: 175, aliquotaInss: 0.0875 } };
+  const resultado = resultadoComparativo(calculo);
+  assert.equal(resultado.pj.aliquotaInss, "8,75%");
+  const pdf = criarRelatorio(calculo, resultado, "Médico(a)", "15/12/2026, 14:30");
+  assert.ok(pdf.output().includes("(8,75%)"));
+});

@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import Footer from "../components/Footer";
 
 export default function Faq() {
@@ -21,6 +22,14 @@ export default function Faq() {
     {
       pergunta: "Meus dados de simulação são armazenados?",
       resposta: "As simulações realizadas com uma conta podem aparecer no histórico da aplicação. Evite inserir informações que não sejam necessárias para a simulação."
+    },
+    {
+      pergunta: "Como consultar ou baixar uma simulação?",
+      resposta: <>Entre na sua conta e abra o <Link className="underline" to="/historico">histórico</Link>. Selecione a simulação e use o botão de download do PDF no comparativo.</>
+    },
+    {
+      pergunta: "Onde tirar dúvidas sobre o resultado?",
+      resposta: <>Acesse a página <Link className="underline" to="/sobre">Sobre o NAF</Link> e use o formulário de contato após entrar na sua conta.</>
     },
     {
       pergunta: "Qual é o ano de referência dos cálculos?",

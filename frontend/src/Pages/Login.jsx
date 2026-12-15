@@ -90,7 +90,7 @@ export default function Login() {
           </p>
         )}
         {location.state?.notice && <p role="status" aria-live="polite" className="mb-4 text-sm text-green-700">{location.state.notice}</p>}
-        {erroServidor && <p role="alert" aria-live="assertive" className="mb-4 text-sm text-red-700">{erroServidor}</p>}
+        <p role="alert" className="empty:sr-only mb-4 text-sm text-naf-alert">{erroServidor}</p>
 
         <form onSubmit={handleSubmit} className="space-y-5" noValidate>
           <div
@@ -118,7 +118,7 @@ export default function Login() {
                   }
                 }
               }}
-              className="w-full px-4 py-2 border border-naf-gray rounded-xl focus:ring-2 focus:ring-naf-red focus:border-transparent outline-none transition delay-[80ms] duration-[400ms] ease-in-out hover:-translate-y-1 hover:shadow-md"
+              className="w-full px-4 py-2 border border-naf-gray rounded-xl focus:ring-2 focus:ring-naf-red focus:border-transparent transition delay-[80ms] duration-[400ms] ease-in-out hover:-translate-y-1 hover:shadow-md"
             />
             <div>
               <p id="login-email-error" aria-live="polite" className="mt-1 min-h-5 text-sm text-naf-alert font-medium">
@@ -144,7 +144,7 @@ export default function Login() {
               aria-describedby="login-password-error"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-4 py-2 border border-naf-gray rounded-xl focus:ring-2 focus:ring-naf-red focus:border-transparent outline-none transition delay-[80ms] duration-[400ms] ease-in-out hover:-translate-y-1 hover:shadow-md"
+              className="w-full px-4 py-2 border border-naf-gray rounded-xl focus:ring-2 focus:ring-naf-red focus:border-transparent transition delay-[80ms] duration-[400ms] ease-in-out hover:-translate-y-1 hover:shadow-md"
             />
             <p id="login-password-error" aria-live="polite" className="mt-1 min-h-5 text-sm text-naf-alert font-medium">
               {errors.password}

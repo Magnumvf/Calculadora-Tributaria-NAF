@@ -5,8 +5,9 @@ Data: 3 de novembro de 2026
 ## Resultados após integração
 
 Lighthouse 13.6.0, categoria Acessibilidade, Chrome headless; viewport de
-320 × 640 px para a checagem de largura. As 11 rotas listadas em
-[`README.md`](./README.md) pontuaram 100 nos temas claro e escuro. Nas rotas
+320 × 640 px para a checagem de largura. As 11 rotas pontuadas nos arquivos
+[`resumo-tema-claro.json`](./resumo-tema-claro.json) e
+[`resumo-tema-escuro.json`](./resumo-tema-escuro.json) obtiveram 100 nos temas claro e escuro. Nas rotas
 `/Home`, `/calculo-pf` e `/calculo-pj`, foi usado token fictício apenas para
 renderizar a tela e conferir seu conteúdo; isso não é evidência de
 autenticação ou dos fluxos do backend.

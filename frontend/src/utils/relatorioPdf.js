@@ -1,4 +1,4 @@
-﻿import { jsPDF } from "jspdf";
+import { jsPDF } from "jspdf";
 
 const azul = "#132436";
 const cinza = "#46566A";
@@ -114,7 +114,7 @@ export function criarRelatorio(calculo, resultado, profissao, data) {
   if (pf.faixa) texto(`Parcela a deduzir do IRPF: ${moeda(pf.parcelaDedutivel)}`, 21, 188, 168, 10, false, cinza);
   tabela(205, "Pessoa Jurídica (PJ)", [
     ["Simples Nacional", moeda(calculo.faturamento), pj.aliquota, moeda(pj.simples)],
-    ["INSS sobre pró-labore", moeda(pj.salarioBase), pj.inss == null ? null : "11%", moeda(pj.inss)],
+    ["INSS sobre pró-labore", moeda(pj.salarioBase), pj.aliquotaInss, moeda(pj.inss)],
   ], pj.total);
   return pdf;
 }
