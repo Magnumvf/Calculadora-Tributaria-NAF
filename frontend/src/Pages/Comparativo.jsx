@@ -3,6 +3,7 @@ import Footer from "../components/Footer";
 import { Link, Navigate } from "react-router-dom";
 import useSimulacao from "../hooks/useSimulacao";
 import GraficoComparativo from "../components/GraficoComparativo";
+import GraficoPontoEquilibrio from "../components/GraficoPontoEquilibrio";
 
 const formatarMoeda = (valor) => Number.isFinite(valor) ? valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) : "Não disponível";
 const formatarPercentual = (valor) => Number.isFinite(valor) ? new Intl.NumberFormat("pt-BR", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 2 }).format(valor) : "Não disponível";
@@ -142,6 +143,10 @@ export default function Comparativo() {
 
                 <section className="mx-auto mt-5 max-w-2xl" style={{ breakInside: "avoid" }}>
                   <GraficoComparativo impostoPF={resultado.pf.imposto} impostoPJ={resultado.pj.total} />
+                </section>
+
+                <section className="mx-auto mt-5 max-w-2xl" style={{ breakInside: "avoid" }}>
+                  <GraficoPontoEquilibrio calculo={calculo} />
                 </section>
 
                 <section className="pdf-pagina-memoria mt-8">
