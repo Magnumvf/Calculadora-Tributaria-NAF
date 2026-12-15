@@ -93,6 +93,32 @@ const calculoController = {
     }
   },
 
+  detail: async (req, res) => {
+    try {
+      const calculo = await prisma.calculo.findFirst({
+        where: { id: req.params.id, userId: req.userId },
+      });
+      if (!calculo) return res.status(404).json({ error: "Simulação não encontrada." });
+      return res.json(calculo);
+    } catch (error) {
+      console.error("Erro ao consultar simulação:", error);
+      return res.status(500).json({ error: "Não foi possível consultar a simulação." });
+    }
+  },
+
+  remove: async (req, res) => {
+    try {
+      const { count } = await prisma.calculo.deleteMany({
+        where: { id: req.params.id, userId: req.userId },
+      });
+      if (!count) return res.status(404).json({ error: "Simulação não encontrada." });
+      return res.status(204).end();
+    } catch (error) {
+      console.error("Erro ao excluir simulação:", error);
+      return res.status(500).json({ error: "Não foi possível excluir a simulação." });
+    }
+  },
+
   history: async (req, res) => {
     try {
       const userId = req.userId;

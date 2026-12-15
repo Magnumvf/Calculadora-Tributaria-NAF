@@ -1,9 +1,10 @@
 import { useState, useEffect } from "react";
 import Footer from "../components/Footer";
 import { useNavigate } from "react-router-dom";
-import api from "../services/api";
+import useSimulacao from "../hooks/useSimulacao";
 
 export default function CalculoPJ() {
+  const { criarCalculo } = useSimulacao();
   const [renda, setRenda] = useState("");
   const [erro, setErro] = useState("");
   const [resultado, setResultado] = useState(null);
@@ -48,13 +49,13 @@ export default function CalculoPJ() {
     }
 
     try {
-      const response = await api.post("/calculos", {
+      const calculo = await criarCalculo({
         tipoProfissao: profissao,
         faturamento: rendaNum,
         custos: 0
       });
 
-      const { impostoPJ } = response.data.calculo;
+      const { impostoPJ } = calculo;
 
       let simples = 0;
       let aliquota = "";

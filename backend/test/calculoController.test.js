@@ -15,20 +15,32 @@ require.cache[prismaPath] = {
         return registro;
       },
       findMany: async () => [...registrosCriados],
+      findFirst: async ({ where }) => registrosCriados.find((item) => corresponde(item, where)),
+      deleteMany: async ({ where }) => {
+        const indice = registrosCriados.findIndex((item) => corresponde(item, where));
+        if (indice < 0) return { count: 0 };
+        registrosCriados.splice(indice, 1);
+        return { count: 1 };
+      },
     }
   }
 };
 
 const controller = require("../src/controllers/calculoController");
 
-async function chamar(handler, body = {}) {
+function corresponde(item, where) {
+  return Object.entries(where).every(([campo, valor]) => item[campo] === valor);
+}
+
+async function chamar(handler, body = {}, params = {}, userId = "usuario-teste") {
   const response = {
-    statusCode: null,
+    statusCode: 200,
+    end() { return this; },
     body: null,
     status(code) { this.statusCode = code; return this; },
     json(value) { this.body = value; return this; }
   };
-  await handler({ body, userId: "usuario-teste" }, response);
+  await handler({ body, params, userId }, response);
   return response;
 }
 
@@ -80,4 +92,21 @@ test("histórico retorna os campos M2 persistidos", async () => {
   assert.equal(medico.fatorR, 0.28);
   assert.equal(medico.anexo, "Anexo III");
   assert.equal(medico.aliquotaPJ, 0.06);
+});
+
+test("consulta e exclusão ficam restritas ao titular da simulação", async () => {
+  const resposta = await calcular({ tipoProfissao: "arquiteto", faturamento: 8000, custos: 500 });
+  const { id } = resposta.body.calculo;
+  const params = { id };
+
+  for (const handler of [controller.detail, controller.remove]) {
+    const acesso = await chamar(handler, {}, params, "outro-usuario");
+    assert.equal(acesso.statusCode, 404);
+  }
+
+  const consulta = await chamar(controller.detail, {}, params);
+  assert.equal(consulta.body.id, id);
+  assert.equal((await chamar(controller.remove, {}, params)).statusCode, 204);
+  assert.equal((await chamar(controller.detail, {}, params)).statusCode, 404);
+  assert.equal((await chamar(controller.remove, {}, params)).statusCode, 404);
 });

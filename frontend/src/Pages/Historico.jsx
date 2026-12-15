@@ -1,7 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Footer from "../components/Footer";
 import { useNavigate } from "react-router-dom";
-import api from "../services/api";
+import useSimulacao from "../hooks/useSimulacao";
 import { gerarCsvHistorico, nomeArquivoHistorico } from "../utils/historicoCsv";
 
 const moeda = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -29,10 +29,56 @@ function detalhesDaSimulacao(item) {
   ];
 }
 
-export default function Historico({ abrirSimulacao }) {
-  const [calculos, setCalculos] = useState([]);
-  const [carregando, setCarregando] = useState(true);
-  const [erro, setErro] = useState("");
+function tituloSimulacao(item) {
+  const data = new Date(item.createdAt);
+  const horario = Number.isNaN(data.getTime()) ? "data indisponível" : dataHora.format(data);
+  return `${nomesProfissao[item.tipoProfissao] || item.tipoProfissao}, ${horario}`;
+}
+
+function Comparacao({ itens }) {
+  const colunas = itens.map(detalhesDaSimulacao);
+  return (
+    <section id="comparacao" tabIndex={-1} className="mb-5 scroll-mt-4 rounded-xl border border-naf-line">
+      <table className="w-full table-fixed text-center text-xs text-naf-ink [overflow-wrap:anywhere] sm:text-sm">
+        <caption className="p-3 text-base font-bold">Comparação de simulações</caption>
+        <thead>
+          <tr>
+            {itens.map((item) => (
+              <th key={item.id} scope="col" className="bg-naf-blue px-1 py-3 text-white">
+                {tituloSimulacao(item)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        {colunas[0].map(([rotulo], indice) => (
+          <tbody key={rotulo}>
+            <tr>
+              <th scope="rowgroup" colSpan={itens.length} className="bg-naf-light py-1">{rotulo}</th>
+            </tr>
+            <tr>
+              {colunas.map((coluna, posicao) => (
+                <td key={itens[posicao].id} className="px-1 py-2 tabular-nums">{coluna[indice][1]}</td>
+              ))}
+            </tr>
+          </tbody>
+        ))}
+      </table>
+    </section>
+  );
+}
+
+export default function Historico() {
+  const { historico, carregarHistorico, consultarSimulacao, excluirSimulacao } = useSimulacao();
+  const { calculos, carregando, erro } = historico;
+  const [acao, setAcao] = useState(null);
+  const [aviso, setAviso] = useState("");
+  const [erroAcao, setErroAcao] = useState("");
+  const consulta = useRef(null);
+  const status = useRef(null);
+  useEffect(() => () => consulta.current?.abort(), []);
+
+  const [selecao, setSelecao] = useState([]);
+  const selecionadas = calculos.filter((item) => selecao.includes(item.id));
   const [mensagemExportacao, setMensagemExportacao] = useState("");
   const [erroExportacao, setErroExportacao] = useState("");
   const [isVisible, setIsVisible] = useState(false);
@@ -52,24 +98,52 @@ export default function Historico({ abrirSimulacao }) {
   }, []);
 
   useEffect(() => {
-    if (!token) return;
-    const controller = new AbortController();
-    const buscarHistorico = async () => {
-      try {
-        const response = await api.get("/calculos/historico", { signal: controller.signal });
-        setCalculos(response.data);
-      } catch (err) {
-        if (controller.signal.aborted) return;
-        console.error("Erro ao buscar histórico:", err);
-        setErro("Não foi possível carregar o seu histórico de simulações.");
-      } finally {
-        if (!controller.signal.aborted) setCarregando(false);
-      }
-    };
+    if (token) return carregarHistorico();
+  }, [token, carregarHistorico]);
 
-    buscarHistorico();
-    return () => controller.abort();
-  }, [token]);
+  async function abrir(id) {
+    const controller = new AbortController();
+    consulta.current = controller;
+    setAcao({ id, tipo: "abrir" });
+    setErroAcao("");
+    setAviso("");
+    try {
+      await consultarSimulacao(id, controller.signal);
+      if (!controller.signal.aborted) navigate("/comparativo");
+    } catch (error) {
+      if (!controller.signal.aborted) {
+        setErroAcao(error.response?.data?.error || "Não foi possível abrir a simulação.");
+      }
+    } finally {
+      setAcao(null);
+    }
+  }
+
+  async function excluir(item) {
+    const titulo = tituloSimulacao(item);
+    if (!window.confirm(`Excluir a simulação de ${titulo}, com faturamento de ${moeda.format(item.faturamento)}? Esta ação é permanente.`)) return;
+    setAcao({ id: item.id, tipo: "excluir" });
+    setErroAcao("");
+    setAviso("");
+    setMensagemExportacao("");
+    try {
+      await excluirSimulacao(item.id);
+      setSelecao((atual) => atual.filter((id) => id !== item.id));
+      setAviso(`Simulação de ${titulo} excluída.`);
+      status.current?.focus();
+    } catch (error) {
+      setErroAcao(error.response?.data?.error || "Não foi possível excluir a simulação. Tente novamente.");
+    } finally {
+      setAcao(null);
+    }
+  }
+
+  function alternarSelecao(id) {
+    setSelecao((atual) => {
+      if (atual.includes(id)) return atual.filter((valor) => valor !== id);
+      return atual.length < 3 ? [...atual, id] : atual;
+    });
+  }
 
   const exportarHistorico = () => {
     setMensagemExportacao("");
@@ -112,8 +186,9 @@ export default function Historico({ abrirSimulacao }) {
             {carregando ? "Carregando histórico de simulações." : !erro && `${calculos.length} simulação(ões) no histórico.`}
           </p>
           <p aria-live="assertive" aria-atomic="true" className="empty:sr-only py-4 text-center font-semibold text-naf-alert">
-            {erro}
+            {erro || erroAcao}
           </p>
+          <p ref={status} tabIndex={-1} role="status" className="empty:sr-only mb-3 text-center text-naf-ok">{aviso}</p>
           {!carregando && !erro && (calculos.length === 0 ? (
             <div className="text-center py-12">
               <svg className="w-16 h-16 text-naf-gray/40 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -138,14 +213,47 @@ export default function Historico({ abrirSimulacao }) {
               </div>
               <p role="status" className="empty:sr-only mb-3 text-sm text-naf-ok">{mensagemExportacao}</p>
               <p aria-live="assertive" aria-atomic="true" className="empty:sr-only mb-3 text-sm text-naf-alert">{erroExportacao}</p>
+              {calculos.length >= 2 && (
+                <div className="mb-4 flex flex-wrap items-center gap-3 text-sm text-naf-body">
+                  <p role="status">
+                    {selecao.length === 0
+                      ? "Selecione duas ou três simulações para comparar."
+                      : `${selecao.length} de 3 selecionadas para comparação.`}
+                  </p>
+                  {selecao.length > 0 && (
+                    <button type="button" onClick={() => setSelecao([])} className="font-semibold underline">
+                      Limpar seleção
+                    </button>
+                  )}
+                </div>
+              )}
+              {selecionadas.length >= 2 && <Comparacao itens={selecionadas} />}
               <ul className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3" aria-label="Simulações salvas">
                 {calculos.map((item) => {
-                  const data = new Date(item.createdAt);
-                  const dataFormatada = Number.isNaN(data.getTime()) ? "data indisponível" : dataHora.format(data);
-                  const titulo = `${nomesProfissao[item.tipoProfissao] || item.tipoProfissao}, ${dataFormatada}`;
+                  const titulo = tituloSimulacao(item);
+                  const marcada = selecao.includes(item.id);
+                  const bloqueada = !marcada && selecao.length >= 3;
                   return (
                     <li key={item.id} className="min-w-0 rounded-xl border border-naf-line bg-naf-surface p-4 text-sm text-naf-body">
                       <h2 className="mb-3 font-bold text-naf-ink">{titulo}</h2>
+                      {calculos.length >= 2 && (
+                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                          <label className="flex items-center gap-2 font-semibold">
+                            <input
+                              type="checkbox"
+                              className="size-5 accent-naf-blue"
+                              checked={marcada}
+                              disabled={bloqueada}
+                              onChange={() => alternarSelecao(item.id)}
+                            />
+                            {bloqueada ? "Limite de 3 atingido" : "Comparar"}
+                            <span className="sr-only"> {titulo}</span>
+                          </label>
+                          {marcada && selecionadas.length >= 2 && (
+                            <a href="#comparacao" className="underline">Ver comparação</a>
+                          )}
+                        </div>
+                      )}
                       <dl className="space-y-2">
                         {detalhesDaSimulacao(item).map(([rotulo, valor]) => (
                           <div key={rotulo} className="flex flex-wrap justify-between gap-x-3">
@@ -157,12 +265,20 @@ export default function Historico({ abrirSimulacao }) {
                       <button
                         type="button"
                         className="mt-4 rounded font-semibold text-naf-blue underline"
-                        onClick={() => {
-                          abrirSimulacao(item);
-                          navigate("/comparativo");
-                        }}
+                        disabled={Boolean(acao)}
+                        onClick={() => abrir(item.id)}
                       >
-                        Abrir comparativo<span className="sr-only"> de {titulo}</span>
+                        {acao?.id === item.id && acao.tipo === "abrir" ? "Abrindo..." : "Abrir comparativo"}
+                        <span className="sr-only"> de {titulo}</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="mt-4 ml-3 rounded font-semibold text-naf-alert underline disabled:opacity-60"
+                        disabled={Boolean(acao)}
+                        onClick={() => excluir(item)}
+                      >
+                        {acao?.id === item.id && acao.tipo === "excluir" ? "Excluindo..." : "Excluir"}
+                        <span className="sr-only"> simulação de {titulo}</span>
                       </button>
                     </li>
                   );
