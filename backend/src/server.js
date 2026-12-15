@@ -11,7 +11,7 @@ app.use(cors());
 app.use(express.json());
 
 app.use('/auth', authRoutes);
-app.use('/calculos', calculoRoutes);
+app.use(calculoRoutes);
 app.use('/emails', emailRoutes);
 
 app.get('/', (req, res) => {

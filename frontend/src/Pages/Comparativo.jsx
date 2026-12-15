@@ -2,7 +2,7 @@ import { useState } from "react";
 import Footer from "../components/Footer";
 import { Link, Navigate } from "react-router-dom";
 import html2pdf from "html2pdf.js";
-import api from "../services/api";
+import useSimulacao from "../hooks/useSimulacao";
 import GraficoComparativo from "../components/GraficoComparativo";
 
 const formatarMoeda = (valor) => Number.isFinite(valor) ? valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" }) : "Não disponível";
@@ -55,7 +55,8 @@ function normalizarCoresPdf(documento) {
   }
 }
 
-export default function Comparativo({ simulacao }) {
+export default function Comparativo() {
+  const { simulacao, enviarComparativo } = useSimulacao();
   const [mostrarEmail, setMostrarEmail] = useState(false);
   const [email, setEmail] = useState("");
   const [mensagemEnvio, setMensagemEnvio] = useState("");
@@ -81,8 +82,8 @@ export default function Comparativo({ simulacao }) {
     setErroEnvio("");
     setMensagemEnvio("");
     try {
-      const { data } = await api.post("/emails/comparativo", { email, calculoId: calculo.id });
-      setMensagemEnvio(data.message);
+      const mensagem = await enviarComparativo(email, calculo.id);
+      setMensagemEnvio(mensagem);
     } catch (error) {
       setErroEnvio(error.response?.data?.error || "Não foi possível enviar o e-mail.");
     } finally {

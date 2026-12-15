@@ -1,9 +1,10 @@
 import { useState, useEffect } from "react";
 import Footer from "../components/Footer";
 import { useNavigate } from "react-router-dom";
-import api from "../services/api";
+import useSimulacao from "../hooks/useSimulacao";
 
 function CalculoPF() {
+  const { criarCalculo } = useSimulacao();
   const [renda, setRenda] = useState("");
   const [custos, setCustos] = useState("");
   const [resultado, setResultado] = useState(null);
@@ -53,13 +54,13 @@ function CalculoPF() {
     }
 
     try {
-      const response = await api.post("/calculos", {
+      const calculo = await criarCalculo({
         tipoProfissao: profissao,
         faturamento: rendaNum,
         custos: custosNum
       });
 
-      const { impostoPF } = response.data.calculo;
+      const { impostoPF } = calculo;
       const base = rendaNum - custosNum;
 
       let faixa = "Isento";

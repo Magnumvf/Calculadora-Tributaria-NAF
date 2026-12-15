@@ -15,6 +15,25 @@ Esta pasta contém o servidor backend (API REST) da Calculadora Tributária, res
   * **Pessoa Jurídica:** Apuração do Simples Nacional considerando Anexo IV (Advocacia) e Anexo III com Fator R ativo (Psicologia/Arquitetura), somado ao recolhimento obrigatório do INSS sobre pró-labore baseado no salário mínimo vigente de 2026 ($R\$\,1.621,00$).
 * **Histórico:** Salvamento automático e consulta de simulações tributárias atreladas de forma relacional ao ID do usuário autenticado.
 
+## Simulações
+
+Envie o cabeçalho `Authorization: Bearer <token>` em todas as operações. Cada usuário acessa apenas seus próprios registros.
+
+| Método e caminho | Resultado |
+| --- | --- |
+| `POST /api/simulacoes` | Cria o cálculo e retorna `201` com `message` e `calculo`. |
+| `GET /api/simulacoes` | Lista os cálculos em ordem decrescente de criação. |
+| `GET /api/simulacoes/:id` | Retorna o cálculo salvo. |
+| `DELETE /api/simulacoes/:id` | Exclui o cálculo e retorna `204` sem corpo. |
+
+Exemplo de corpo para criar uma simulação de medicina:
+
+```json
+{"tipoProfissao":"medico","faturamento":10000,"custos":500,"folha":2800}
+```
+
+A consulta individual e a exclusão respondem com `404` e `{"error":"Simulação não encontrada."}` para registros inexistentes ou de outra conta. Os caminhos anteriores `POST /calculos` e `GET /calculos/historico` continuam disponíveis.
+
 ## 🚀 Execução Local (Desenvolvimento Isolado)
 Se houver a necessidade de rodar o servidor Express isoladamente fora do Docker local:
 
