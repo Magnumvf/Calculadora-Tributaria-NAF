@@ -51,7 +51,7 @@ export default function Home() {
                   Cálculo baseado na tabela do IRPF mensal. Permite abater despesas dedutíveis (Livro Caixa) da sua base de cálculo.
                 </p>
               </div>
-              <button onClick={() => handleNavigate("/calculo-pf")} className="w-full py-3 bg-naf-blue text-white font-medium rounded-xl hover:bg-[#0c1825] transition-colors cursor-pointer">
+              <button onClick={() => handleNavigate("/")} className="w-full py-3 bg-naf-blue text-white font-medium rounded-xl hover:bg-[#0c1825] transition-colors cursor-pointer">
                 Simular PF
               </button>
             </div>
@@ -67,7 +67,7 @@ export default function Home() {
                   Cálculo focado no Simples Nacional e Contribuição Previdenciária (INSS) sobre o pró-labore da sua categoria.
                 </p>
               </div>
-              <button onClick={() => handleNavigate("/calculo-pj")} className="w-full py-3 bg-naf-blue text-white font-medium rounded-xl hover:bg-[#0c1825] transition-colors cursor-pointer">
+              <button onClick={() => handleNavigate("/")} className="w-full py-3 bg-naf-blue text-white font-medium rounded-xl hover:bg-[#0c1825] transition-colors cursor-pointer">
                 Simular PJ
               </button>
             </div>

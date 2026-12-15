@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import Calculadora from "./Pages/Calculadora";
 import SimulacaoProvider from "./contexts/SimulacaoProvider";
 import useSimulacao from "./hooks/useSimulacao";
-import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from "react-router-dom";
 import Navbar from "./components/Navbar";
 import Faq from "./Pages/Faq";
 import Sobre from "./Pages/Sobre";
@@ -13,8 +13,6 @@ import Cadastro from "./Pages/Cadastro";
 import RecuperarSenha from "./Pages/RecuperarSenha";
 import RedefinirSenha from "./Pages/RedefinirSenha";
 import Home from "./Pages/Home";
-import CalculoPF from "./Pages/CalculoPF";
-import CalculoPJ from "./Pages/CalculoPJ";
 import Comparativo from "./Pages/Comparativo";
 import Historico from "./Pages/Historico";
 
@@ -28,8 +26,6 @@ const titulos = {
   "/faq": "Perguntas frequentes",
   "/sobre": "Sobre o NAF",
   "/home": "Painel",
-  "/calculo-pf": "Cálculo PF",
-  "/calculo-pj": "Cálculo PJ",
   "/comparativo": "Comparativo",
   "/historico": "Histórico",
 };
@@ -62,8 +58,8 @@ function Aplicacao() {
           <Route path="/faq" element={<Faq />} />
           <Route path="/sobre" element={<Sobre />} />
           <Route path="/Home" element={<Home />} />
-          <Route path="/calculo-pf" element={<CalculoPF />} />
-          <Route path="/calculo-pj" element={<CalculoPJ />} />
+          <Route path="/calculo-pf" element={<Navigate to="/" replace />} />
+          <Route path="/calculo-pj" element={<Navigate to="/" replace />} />
           <Route path="/comparativo" element={<Comparativo key={simulacao?.calculo.id || "vazio"} />} />
           <Route path="/historico" element={<Historico />} />
           <Route path="*" element={<NaoEncontrada />} />

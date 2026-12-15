@@ -5,8 +5,6 @@ import useTema from "../hooks/useTema";
 const links = [
   ["/", "Calculadora"],
   ["/Home", "Painel"],
-  ["/calculo-pf", "Cálculo PF"],
-  ["/calculo-pj", "Cálculo PJ"],
   ["/comparativo", "Comparativo"],
   ["/historico", "Histórico"],
   ["/faq", "FAQ"],
