@@ -1,6 +1,15 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
+// Profissões usadas pelo controlador (antes fixas no código, agora vindas do banco).
+const PROFISSOES = {
+  psicologo: { id: 1, slug: "psicologo", nome: "Psicólogo(a)", usaFatorR: false, anexoPadrao: "Anexo III", aliquotaPadrao: 0.06 },
+  arquiteto: { id: 2, slug: "arquiteto", nome: "Arquiteto(a)", usaFatorR: false, anexoPadrao: "Anexo III", aliquotaPadrao: 0.06 },
+  advogado: { id: 3, slug: "advogado", nome: "Advogado(a)", usaFatorR: false, anexoPadrao: "Anexo IV", aliquotaPadrao: 0.045 },
+  medico: { id: 4, slug: "medico", nome: "Médico(a)", usaFatorR: true, anexoPadrao: null, aliquotaPadrao: null },
+  dentista: { id: 5, slug: "dentista", nome: "Dentista", usaFatorR: true, anexoPadrao: null, aliquotaPadrao: null },
+};
+
 const prismaPath = require.resolve("../src/config/prisma");
 const registrosCriados = [];
 require.cache[prismaPath] = {
@@ -8,9 +17,9 @@ require.cache[prismaPath] = {
   filename: prismaPath,
   loaded: true,
   exports: {
-    calculo: {
+    simulacao: {
       create: async ({ data }) => {
-        const registro = { id: `calculo-${registrosCriados.length + 1}`, createdAt: new Date("2026-11-01T12:00:00Z"), ...data };
+        const registro = { id: `simulacao-${registrosCriados.length + 1}`, createdAt: new Date("2026-11-01T12:00:00Z"), ...data };
         registrosCriados.push(registro);
         return registro;
       },
@@ -22,8 +31,16 @@ require.cache[prismaPath] = {
         registrosCriados.splice(indice, 1);
         return { count: 1 };
       },
-    }
-  }
+    },
+    profissao: {
+      findUnique: async ({ where }) => PROFISSOES[where.slug] || null,
+    },
+    // Sem parâmetros no banco: o serviço usa os padrões de 2026 (sem redutor/CBS/IBS),
+    // mantendo os mesmos valores verificados pela M2.
+    parametroTributario: {
+      findMany: async () => [],
+    },
+  },
 };
 
 const controller = require("../src/controllers/calculoController");
@@ -38,9 +55,10 @@ async function chamar(handler, body = {}, params = {}, userId = "usuario-teste")
     end() { return this; },
     body: null,
     status(code) { this.statusCode = code; return this; },
-    json(value) { this.body = value; return this; }
+    json(value) { this.body = value; return this; },
   };
-  await handler({ body, params, userId }, response);
+  const next = (err) => { throw err; };
+  await handler({ body, params, userId }, response, next);
   return response;
 }
 
@@ -80,6 +98,16 @@ test("advogado, psicólogo e arquiteto preservam seus enquadramentos", async () 
   assert.equal(psicologo.body.calculo.aliquotaPJ, 0.06);
   assert.equal(arquiteto.body.calculo.anexo, "Anexo III");
   assert.equal(arquiteto.body.calculo.fatorR, null);
+});
+
+test("profissão inexistente é recusada com 400", async () => {
+  const response = await calcular({ tipoProfissao: "veterinario", faturamento: 10000, custos: 0 });
+  assert.equal(response.statusCode, 400);
+});
+
+test("renda fora do limite (0 ou acima de 15.000) é recusada com 400", async () => {
+  assert.equal((await calcular({ tipoProfissao: "psicologo", faturamento: 0 })).statusCode, 400);
+  assert.equal((await calcular({ tipoProfissao: "psicologo", faturamento: 15000.01 })).statusCode, 400);
 });
 
 test("histórico retorna os campos M2 persistidos", async () => {

@@ -40,7 +40,7 @@ router.post('/comparativo', authMiddleware, async (req, res) => {
     return res.status(400).json({ error: 'Informe um e-mail válido e uma simulação.' });
   }
   try {
-    const calculo = await prisma.calculo.findFirst({ where: { id: calculoId, userId: req.userId } });
+    const calculo = await prisma.simulacao.findFirst({ where: { id: calculoId, userId: req.userId } });
     if (!calculo) return res.status(404).json({ error: 'Simulação não encontrada.' });
     const moeda = (valor) => valor == null ? 'Não informado' : Number(valor).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
     const percentual = calculo.fatorR == null ? null : new Intl.NumberFormat('pt-BR', { style: 'percent', minimumFractionDigits: 1, maximumFractionDigits: 2 }).format(calculo.fatorR);

@@ -8,16 +8,17 @@ generator client {
 }
 
 model User {
-  id        String     @id @default(uuid())
-  name      String
-  email     String     @unique
-  password  String
-  createdAt DateTime   @default(now())
-  calculos  Calculo[]
-  resetTokenHash String? @unique
+  id                  String      @id @default(uuid())
+  name                String
+  email               String      @unique
+  password            String
+  createdAt           DateTime    @default(now())
+  calculos            Calculo[]
+  simulacoes          Simulacao[]
+  resetTokenHash      String?     @unique
   resetTokenExpiresAt DateTime?
-  resetRequestedAt DateTime?
-  sessionVersion Int @default(0)
+  resetRequestedAt    DateTime?
+  sessionVersion      Int         @default(0)
 
   @@map("users")
 }
@@ -31,7 +32,7 @@ model Calculo {
   custos         Float?
   impostoPF      Float
   impostoPJ      Float
-  melhorOpcao    String   // "PF" ou "PJ"
+  melhorOpcao    String // "PF" ou "PJ"
   economiaMensal Float
   folha          Float?
   fatorR         Float?
@@ -40,4 +41,59 @@ model Calculo {
   createdAt      DateTime @default(now())
 
   @@map("calculos")
+}
+
+// Profissões disponíveis na calculadora (antes era uma lista fixa no front-end).
+// A coluna usaFatorR indica se o enquadramento depende do Fator R.
+model Profissao {
+  id             Int         @id @default(autoincrement())
+  slug           String      @unique // identificador usado pelo cálculo: "medico", "psicologo"...
+  nome           String // rótulo exibido: "Médico(a)"
+  usaFatorR      Boolean     @default(false)
+  anexoPadrao    String? // anexo aplicado quando NÃO usa Fator R (ex.: "Anexo III", "Anexo IV")
+  aliquotaPadrao Float? // alíquota do Simples quando NÃO usa Fator R
+  ativo          Boolean     @default(true)
+  simulacoes     Simulacao[]
+
+  @@map("profissoes")
+}
+
+// Parâmetros tributários versionados por ano (faixas de IRPF, alíquotas do Simples,
+// INSS, Fator R e as regras de 2025: redutor do IRPF e transição de CBS/IBS).
+model ParametroTributario {
+  id          Int    @id @default(autoincrement())
+  chave       String @unique // ex.: "irpf_faixa_4", "inss_aliquota", "cbs_transicao"
+  grupo       String // "IRPF" | "SIMPLES" | "INSS" | "FATOR_R" | "REDUTOR_IRPF" | "CBS" | "IBS"
+  descricao   String
+  valor       Float // alíquota (decimal) ou valor em reais
+  limite      Float? // teto da faixa, quando aplicável
+  deducao     Float? // parcela a deduzir, quando aplicável
+  anoVigencia Int    @default(2026)
+
+  @@map("parametros_tributarios")
+}
+
+// Simulação persistida (modelo exigido pelo edital 2.5). Guarda os dados de
+// entrada, os totais calculados no servidor e a memória de cálculo.
+model Simulacao {
+  id             String     @id @default(uuid())
+  userId         String
+  user           User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  profissaoId    Int?
+  profissao      Profissao? @relation(fields: [profissaoId], references: [id])
+  tipoProfissao  String
+  faturamento    Float
+  custos         Float?
+  folha          Float?
+  impostoPF      Float
+  impostoPJ      Float
+  melhorOpcao    String
+  economiaMensal Float
+  fatorR         Float?
+  anexo          String?
+  aliquotaPJ     Float?
+  memoriaCalculo Json? // detalhamento (faixas, alíquotas, INSS, redutor, CBS/IBS)
+  createdAt      DateTime   @default(now())
+
+  @@map("simulacoes")
 }

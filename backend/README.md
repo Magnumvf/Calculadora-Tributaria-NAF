@@ -34,6 +34,59 @@ Exemplo de corpo para criar uma simulação de medicina:
 
 A consulta individual e a exclusão respondem com `404` e `{"error":"Simulação não encontrada."}` para registros inexistentes ou de outra conta. Os caminhos anteriores `POST /calculos` e `GET /calculos/historico` continuam disponíveis.
 
+A resposta do `POST /api/simulacoes` inclui a memória de cálculo (`memoriaCalculo`) com o detalhamento de PF e PJ (faixas, alíquotas, INSS e, quando ativos, redutor do IRPF e transição de CBS/IBS).
+
+## Verificação de saúde
+
+| Método e caminho | Resultado |
+| --- | --- |
+| `GET /health` | Retorna `200` com `{ "status": "ok", ... }`. Rota pública, usada na apresentação. |
+
+## Consulta de parâmetros tributários
+
+Rotas **públicas** (sem autenticação): o front-end carrega a lista de profissões
+e os parâmetros direto do back-end, substituindo as tabelas fixas no código.
+
+| Método e caminho | Resultado |
+| --- | --- |
+| `GET /api/profissoes` | Lista as profissões com o indicador `usaFatorR`. |
+| `GET /api/parametros` | Retorna as faixas, alíquotas e demais parâmetros de PF e PJ do ano vigente (padrão 2026; aceita `?ano=`). |
+
+Exemplo de resposta de `GET /api/profissoes`:
+
+```json
+[
+  {"slug":"psicologo","nome":"Psicólogo(a)","usaFatorR":false},
+  {"slug":"medico","nome":"Médico(a)","usaFatorR":true}
+]
+```
+
+## Padrão de erros
+
+Todas as respostas de erro seguem o formato `{"error":"mensagem"}`:
+
+- `400` — dados inválidos: renda menor ou igual a zero ou superior a R$ 15.000,00,
+  custos negativos, profissão inexistente ou ausência da folha quando a profissão
+  exige Fator R.
+- `404` — recurso inexistente (rota ou registro não encontrado).
+- `500` — erros não previstos, tratados por um middleware único
+  (`src/middlewares/erro.js`).
+
+## Modelos de dados (Prisma)
+
+Além de `User`, o `schema.prisma` define os modelos exigidos no edital:
+
+- **`Profissao`** — profissões disponíveis (`slug`, `nome`, `usaFatorR`, anexo e
+  alíquota padrão).
+- **`ParametroTributario`** — parâmetros versionados por ano (IRPF, Simples, INSS,
+  Fator R e as regras de 2025: redutor do IRPF e transição de CBS/IBS).
+- **`Simulacao`** — simulação persistida, com entrada, totais e memória de cálculo.
+
+> As regras de 2025 (redutor do IRPF — Lei 15.270/2025 — e transição de CBS/IBS —
+> LC 214/2025) já estão estruturadas e parametrizadas. Os valores no seed estão
+> zerados aguardando os números oficiais do ANEXO I (Diretivas de Cálculo); ao
+> preenchê-los, as regras passam a ser aplicadas automaticamente, sem mexer no código.
+
 ## 🚀 Execução Local (Desenvolvimento Isolado)
 Se houver a necessidade de rodar o servidor Express isoladamente fora do Docker local:
 
@@ -54,7 +107,11 @@ cd backend
   ```bash
   npx prisma migrate dev
   ```
-5. Inicie o servidor em modo de desenvolvimento:
+5. Popule os dados iniciais (profissões e parâmetros de 2026):
+  ```bash
+  npx prisma db seed
+  ```
+6. Inicie o servidor em modo de desenvolvimento:
   ```bash
   npm run dev
   ```

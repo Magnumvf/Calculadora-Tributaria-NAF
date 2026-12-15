@@ -1,8 +1,18 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Footer from "../components/Footer";
+import api from "../services/api";
 import useSimulacao from "../hooks/useSimulacao";
 import useValidacaoNativa from "../hooks/useValidacaoNativa";
+
+// Lista de reserva usada só se a API estiver indisponível, para a página não quebrar.
+const PROFISSOES_FALLBACK = [
+  { slug: "psicologo", nome: "Psicólogo(a)", usaFatorR: false },
+  { slug: "arquiteto", nome: "Arquiteto(a)", usaFatorR: false },
+  { slug: "advogado", nome: "Advogado(a)", usaFatorR: false },
+  { slug: "medico", nome: "Médico(a)", usaFatorR: true },
+  { slug: "dentista", nome: "Dentista", usaFatorR: true },
+];
 
 export default function Calculadora() {
   const {
@@ -16,7 +26,20 @@ export default function Calculadora() {
   const token = localStorage.getItem("token");
   const campoClass = "w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-naf-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-naf-red";
 
-  const usaFatorR = formulario.profissao === "medico" || formulario.profissao === "dentista";
+  // Lista de profissões carregada do back-end (GET /api/profissoes).
+  const [profissoes, setProfissoes] = useState(PROFISSOES_FALLBACK);
+  useEffect(() => {
+    let ativo = true;
+    api.get("/api/profissoes")
+      .then(({ data }) => {
+        if (ativo && Array.isArray(data) && data.length) setProfissoes(data);
+      })
+      .catch(() => { /* mantém a lista de reserva se a API falhar */ });
+    return () => { ativo = false; };
+  }, []);
+
+  const profissaoAtual = profissoes.find((p) => p.slug === formulario.profissao);
+  const usaFatorR = Boolean(profissaoAtual?.usaFatorR);
 
   function atualizarCampo(event) {
     limparCampo(event);
@@ -70,11 +93,9 @@ export default function Calculadora() {
             <div>
               <label htmlFor="profissao" className="block mb-2 font-medium">Profissão</label>
               <select id="profissao" name="profissao" value={formulario.profissao} disabled={calculando} onChange={atualizarCampo} className={campoClass}>
-                <option value="psicologo">Psicólogo(a)</option>
-                <option value="arquiteto">Arquiteto(a)</option>
-                <option value="advogado">Advogado(a)</option>
-                <option value="medico">Médico(a)</option>
-                <option value="dentista">Dentista</option>
+                {profissoes.map((p) => (
+                  <option key={p.slug} value={p.slug}>{p.nome}</option>
+                ))}
               </select>
             </div>
             <div>
